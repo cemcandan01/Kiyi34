@@ -18,7 +18,7 @@ namespace Kiyi
             float v=Point.Dot(dir,c.Velocity),speed=Abs(v);
             bool sliding=input.Handbrake&&speed>4;
             c.Boosting=input.Boost&&!input.Handbrake&&input.Gas>0&&v>6&&c.Boost>.015f;
-            c.Boost=Clamp(c.Boost+(c.Boosting?-.34f:.054f)*dt,0,1);
+            c.Boost=Bound(c.Boost+(c.Boosting?-.34f:.054f)*dt,0,1);
             c.Brake=input.Gas*v<-.06f||input.Handbrake;
             float drive=input.Gas*(v*input.Gas<0?21:input.Gas<0?6.4f:accel*(.77f+.0023f*c.Health));
             if(c.Boosting)drive+=14;
@@ -28,7 +28,7 @@ namespace Kiyi
             if(speed>.4f)drive-=slope*8;
             v=Approach(v,0,drag*dt)+drive*dt;
             if(v>top&&!c.Boosting)v=Approach(v,top,dt*3);
-            v=Clamp(v,-10.5f,top+12);
+            v=Bound(v,-10.5f,top+12);
             c.Steering+=(input.Steer-c.Steering)*Ease(input.Steer==0?13:8.9f,dt);
             float turn=(sliding?2.48f:(1.99f*s.Steer+tires*.083f)/(1+speed*.027f));
             float rate=c.Steering*Sign(v)*Min(1,speed/5.4f)*turn;
@@ -40,8 +40,8 @@ namespace Kiyi
             float lateral=Point.Dot(c.Velocity,forward.Right);
             c.Slip=lateral;
             c.Velocity-=forward.Right*(lateral*Ease(sliding?1.85f:grip,dt));
-            float rollTarget=Clamp(c.Yaw*v*.0035f,-.095f,.095f);
-            if(c.Bike)rollTarget=Clamp(-c.Yaw*v*.019f,-.49f,.49f);
+            float rollTarget=Bound(c.Yaw*v*.0035f,-.095f,.095f);
+            if(c.Bike)rollTarget=Bound(-c.Yaw*v*.019f,-.49f,.49f);
             c.Roll+=(rollTarget-c.Roll)*Ease(6.4f,dt);
             c.Pitch+=(-drive*.002f-slope-c.Pitch)*Ease(10.4f,dt);
             c.Travel+=speed*dt;
@@ -69,10 +69,10 @@ namespace Kiyi
                 if(axis==0)c.Velocity.x*=-.19f;else c.Velocity.z*=-.19f;
                 if(c.Velocity.Sq>4){
                     float target=c.Velocity.Heading+(c.Speed<0?(float)PI:0);
-                    c.Angle+=Clamp(Wrap(target-c.Angle),-dt*4,dt*4);
+                    c.Angle+=Bound(Wrap(target-c.Angle),-dt*4,dt*4);
                 }else c.Angle+=c.Steering*dt*1.22f;
             }
-            c.Lift=Clamp((c.Lift+height-Height(c.Pos))*(1-Ease(13,dt)),-.125f,.24f);
+            c.Lift=Bound((c.Lift+height-Height(c.Pos))*(1-Ease(13,dt)),-.125f,.24f);
             if((before-c.Pos).Sq<1e-10f&&Abs(c.Steering)>.25f)c.Yaw*=.9f;
             return impact;
         }
@@ -105,8 +105,8 @@ namespace Kiyi
             float impulse=closing*1.105f;
             a.Velocity+=n*(impulse*share);
             b.Velocity-=n*(impulse*(1-share));
-            a.Yaw=Clamp(a.Yaw+Point.Dot(n,f.Right)*armA*impulse*.036f,-2.95f,2.95f);
-            b.Yaw=Clamp(b.Yaw-Point.Dot(n,g.Right)*armB*impulse*.04f,-2.95f,2.95f);
+            a.Yaw=Bound(a.Yaw+Point.Dot(n,f.Right)*armA*impulse*.036f,-2.95f,2.95f);
+            b.Yaw=Bound(b.Yaw-Point.Dot(n,g.Right)*armB*impulse*.04f,-2.95f,2.95f);
             return closing;
         }
         public static void DriftToRest(Vehicle c,float dt){

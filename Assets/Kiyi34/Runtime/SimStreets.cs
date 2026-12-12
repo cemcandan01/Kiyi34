@@ -61,7 +61,7 @@ namespace Kiyi
             target=Min(target,Speed<5?Max(0,(distance-4.85f)*2.3f):distance*2.5f+3);
             float v=Approach(c.Speed,target,dt*(target>c.Speed?10+Heat:42));
             if(distance<5.2f&&Speed<4)v=0;
-            c.Angle=Wrap(c.Angle+Clamp(da,-dt*3.8f,dt*3.8f));
+            c.Angle=Wrap(c.Angle+Bound(da,-dt*3.8f,dt*3.8f));
             c.Velocity=c.Forward*v;
             if(Handling.MoveBody(c,dt)>.5f)c.Retry=0;
             foreach(var other in Cops)if(other!=c&&(other.Pos-c.Pos).Sq<9){
@@ -130,7 +130,7 @@ namespace Kiyi
             float cruise=Abs(da)>.32f||(target-c.Pos).Sq<108?6:c.Cruise;
             if(d<110&&Point.Dot(c.Forward,(Pos-c.Pos).Unit)>.88f)cruise=0;
             float speed=Approach(c.Speed,cruise,dt*(cruise==0?24:5));
-            c.Angle=Wrap(c.Angle+Clamp(da,-dt*3.7f,dt*3.7f));
+            c.Angle=Wrap(c.Angle+Bound(da,-dt*3.7f,dt*3.7f));
             c.Velocity=c.Forward*speed;
             var next=c.Pos+c.Velocity*dt;
             if(Wall(next,1)) {
@@ -151,7 +151,7 @@ namespace Kiyi
                 if(Ride!=null)Impact(Handling.Collide(Ride,c)*.76f);
                 else{
                     var axis=c.Forward;
-                    var p=c.Pos+axis*Clamp(Point.Dot(Pos-c.Pos,axis),-c.HalfAxle,c.HalfAxle);
+                    var p=c.Pos+axis*Bound(Point.Dot(Pos-c.Pos,axis),-c.HalfAxle,c.HalfAxle);
                     var r=Pos-p;
                     if(r.Length<c.Radius+.34f){
                         Player.Pos=Slide(Pos,r.Unit*(c.Radius+.34f-r.Length),.34f);

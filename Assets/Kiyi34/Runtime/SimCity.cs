@@ -80,9 +80,9 @@ namespace Kiyi
                 if(Abs(p.x+714)>25 || Abs(p.z+1002)>40) Containers.Add(p);
             }
         }
-        public static float Clamp(float x,float a,float b)=>Max(a,Min(x,b));
+        public static float Bound(float x,float a,float b)=>Max(a,Min(x,b));
         public static float Wrap(float a)=>(float)Atan2(Sin(a),Cos(a));
-        public static float Approach(float f,float t,float step)=>f+Clamp(t-f,-step,step);
+        public static float Approach(float f,float t,float step)=>f+Bound(t-f,-step,step);
         public static int Snap(float x)=>100*(int)Round(x/100f);
         public static int Centre(float x)=>100*(int)Floor(x/100)+50;
         public static int Bridge(float z)=>z< -150?-600:z>700?1100:300;
@@ -102,7 +102,7 @@ namespace Kiyi
             if(Abs(p.z-Bridge(p.z))<10&&p.x>0&&p.x<500)return Deck(p.x);
             if(Airport(p)||Yard(p))return 0;
             if(p.x>10&&p.x<=18||p.x<490&&p.x>=482)return .16f;
-            return .16f*Clamp((Min(Abs(p.x-Snap(p.x)),Abs(p.z-Snap(p.z)))-9.7f)*2,0,1);
+            return .16f*Bound((Min(Abs(p.x-Snap(p.x)),Abs(p.z-Snap(p.z)))-9.7f)*2,0,1);
         }
         public static bool Wall(Point p,float r=.1f) {
             float x=p.x,z=p.z;

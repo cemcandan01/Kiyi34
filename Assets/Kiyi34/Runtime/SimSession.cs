@@ -237,8 +237,8 @@ namespace Kiyi
             Notify(i>=0?Sites[i].Name:"J  •  Telefon     TAB  •  Harita");
         }
         void Daylight(){
-            Night=Clamp(.5f-.68f*(float)Cos(Save.clock*Pi/480),0,1);
-            Wet=Clamp(((float)Sin(Save.clock*.021f-2)-.57f)*3,0,1);
+            Night=Bound(.5f-.68f*(float)Cos(Save.clock*Pi/480),0,1);
+            Wet=Bound(((float)Sin(Save.clock*.021f-2)-.57f)*3,0,1);
         }
         public void Step(Controls input,float dt){
             if(Page!=Panel.Playing)return;

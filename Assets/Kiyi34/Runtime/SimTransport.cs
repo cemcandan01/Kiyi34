@@ -93,7 +93,7 @@ namespace Kiyi
             if(c==Ship){
                 travelled+=dt;Passage=Min(1,travelled/sailDuration);
                 var dir=waypoints[sailIndex]-c.Pos;
-                c.Angle=Wrap(c.Angle+Clamp(Wrap(dir.Heading-c.Angle),-dt*.51f,dt*.51f));
+                c.Angle=Wrap(c.Angle+Bound(Wrap(dir.Heading-c.Angle),-dt*.51f,dt*.51f));
                 c.Velocity=dir.Unit*31;
                 if(dir.Sq<=31*31*dt*dt){
                     c.Pos=waypoints[sailIndex++];
@@ -103,15 +103,15 @@ namespace Kiyi
             }
             float v=c.Speed;
             if(c!=Aircraft){
-                v=Clamp(v+(u.Gas*11-v*(u.Handbrake?2:.26f))*dt,-8,34);
-                c.Angle=Wrap(c.Angle+u.Steer*dt*1.47f*Clamp(Abs(v)/4,.32f,1)*Sign(v));
+                v=Bound(v+(u.Gas*11-v*(u.Handbrake?2:.26f))*dt,-8,34);
+                c.Angle=Wrap(c.Angle+u.Steer*dt*1.47f*Bound(Abs(v)/4,.32f,1)*Sign(v));
                 c.Roll=Approach(c.Roll,u.Steer*v*.003f,dt);
                 c.Velocity=c.Forward*v;var next=Pos+c.Velocity*dt;
                 if(Water(next))c.Pos=next;else c.Velocity*=-.32f;
                 return;
             }
             bool strip=Abs(Pos.x-900)<44&&Pos.z>930&&Pos.z<1490;
-            v=Clamp(v+dt*(19*u.Gas-(u.Handbrake?26:v*.062f)),c.Altitude>1?18:0,84);
+            v=Bound(v+dt*(19*u.Gas-(u.Handbrake?26:v*.062f)),c.Altitude>1?18:0,84);
             float target=c.Altitude;
             if(target<=1&&v>28)target=9;
             else if(target>.1f){
@@ -119,15 +119,15 @@ namespace Kiyi
                 else if(target<66)target=68;
                 if(strip&&v<31&&u.Handbrake)target=0;
             }
-            c.Altitude=Clamp(c.Altitude+Clamp(target-c.Altitude,-32*dt,37*dt),0,158);
+            c.Altitude=Bound(c.Altitude+Bound(target-c.Altitude,-32*dt,37*dt),0,158);
             if(strip&&c.Altitude<1.6f&&u.Handbrake){c.Altitude=0;v*=Max(0,1-2*dt);}
             c.Angle=Wrap(c.Angle+u.Steer*dt*(c.Altitude>0?.89f:1.55f));
             c.Roll=Approach(c.Roll,c.Altitude>1?-.48f*u.Steer:0,dt*1.1f);
-            c.Pitch=Approach(c.Pitch,Clamp((c.Altitude-target)*.12f,-.24f,.22f),dt*.66f);
+            c.Pitch=Approach(c.Pitch,Bound((c.Altitude-target)*.12f,-.24f,.22f),dt*.66f);
             c.Velocity=c.Forward*v;
             var q=Pos+c.Velocity*dt;
             if(c.Altitude<1&&!strip){
-                c.Pos=new Point(Clamp(Pos.x,866,934),Clamp(Pos.z,944,1475));c.Stop();return;
+                c.Pos=new Point(Bound(Pos.x,866,934),Bound(Pos.z,944,1475));c.Stop();return;
             }
             if(c.Altitude>0&&(!strip||c.Altitude>32)){
                 float floor=Strait(q.x)?(Abs(q.z-Bridge(q.z))<125?96:21):43;

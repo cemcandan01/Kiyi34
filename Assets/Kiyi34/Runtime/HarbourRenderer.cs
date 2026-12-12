@@ -1,0 +1,348 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static Kiyi.Geometry;
+using static Kiyi.City;
+using S=Kiyi.Geometry.Surface;
+
+namespace Kiyi
+{
+    // Immediate submission to one camera. There are no per-car or per-building GameObjects.
+    public sealed class HarbourRenderer : IDisposable
+    {
+        readonly MeshKit kit=new MeshKit();
+        readonly Mesh[,] blocks=new Mesh[23,3], cars=new Mesh[13,9], people=new Mesh[7,4];
+        readonly Mesh[] lowCars=new Mesh[13], bridges=new Mesh[3], ports=new Mesh[4], signs=new Mesh[6];
+        readonly Plane[] planes=new Plane[6];
+        readonly Camera camera;
+        readonly Light sun;
+        readonly Material sky,previousSky;
+        readonly int harbour=Shader.PropertyToID("_Harbour"),horizon=Shader.PropertyToID("_Horizon"),sunDir=Shader.PropertyToID("_KiyiSun");
+        Mesh sea,border,airport,docks,road,roadLink,cart;
+        Mesh wheel,rim,prop,contact,brake,charge,shot,enemy,turn,ring,wake,trail,plume;
+        RenderParams near,far;
+        Vector3 eye;
+        bool low;
+        public int Draws {get;private set;}
+        public int MeshCount=>kit.Count;
+        public int Vertices=>kit.Vertices;
+        public float Progress{get;private set;}
+        public string Loading{get;private set;}="Boğaz";
+        const float Rad=Mathf.Rad2Deg;
+        static readonly Quaternion East=Quaternion.Euler(0,180,0);
+        static readonly Color DayFog=new Color(.86f,.856f,.818f), NightFog=new Color(.113f,.159f,.283f);
+        public static Vector3 World(Point p,float height)=>V(p.x,height,p.z);
+        public HarbourRenderer(Camera camera,Light sun){
+            this.camera=camera;this.sun=sun;
+            previousSky=RenderSettings.skybox;
+            var skyShader=Resources.Load<Shader>("KiyiSky");
+            if(skyShader!=null&&skyShader.isSupported){
+                sky=new Material(skyShader);RenderSettings.skybox=sky;
+            }else camera.clearFlags=CameraClearFlags.SolidColor;
+            near=new RenderParams(kit.Lit){
+                camera=camera,layer=0,shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
+                lightProbeUsage=LightProbeUsage.Off,reflectionProbeUsage=ReflectionProbeUsage.Off,
+                motionVectorMode=MotionVectorGenerationMode.ForceNoMotion
+            };
+            far=near;far.shadowCastingMode=ShadowCastingMode.Off;
+            RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Linear;RenderSettings.sun=sun;
+            RenderSettings.ambientMode=AmbientMode.Flat;
+        }
+        public void Configure(bool cheap){
+            low=cheap;
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=cheap?60:120;
+            QualitySettings.shadows=cheap?ShadowQuality.Disable:ShadowQuality.All;
+            QualitySettings.shadowDistance=78;
+            QualitySettings.shadowCascades=2;
+            QualitySettings.shadowResolution=ShadowResolution.High;
+            QualitySettings.antiAliasing=cheap?0:2;
+            camera.allowMSAA=!cheap;
+            sun.shadows=cheap?LightShadows.None:LightShadows.Soft;
+            sun.shadowStrength=.773f;sun.shadowNormalBias=.32f;sun.shadowBias=.057f;
+            sun.shadowNearPlane=.413f;
+            camera.farClipPlane=cheap?640:1050;
+        }
+        public IEnumerator Warm(){
+            sea=kit.Cache("Boğaz",StraitScenery.Sea);border=kit.Cache("Ufuk",StraitScenery.Boundary);
+            airport=kit.Cache("Pist",StraitScenery.AirportMesh);docks=kit.Cache("Depo",StraitScenery.ContainersMesh);
+            road=kit.Cache("Rıhtım",()=>StraitScenery.Quay(false));roadLink=kit.Cache("Geçiş",()=>StraitScenery.Quay(true));
+            cart=kit.Cache("Büfe",StraitScenery.FoodCart);
+            for(int i=0;i<3;i++)bridges[i]=kit.Cache("Köprü"+i,()=>StraitScenery.BridgeSpan(i==0?Gold:i==1?Red:Blue));
+            for(int i=0;i<4;i++)ports[i]=kit.Cache("İskele"+i,()=>StraitScenery.Port(i));
+            Progress=.11f;yield return null;
+            Loading="Mahalleler";
+            for(int i=0;i<23;i++){
+                for(int j=0;j<3;j++)blocks[i,j]=kit.Cache("Ada"+i+"/"+j,()=>Quarter.Build(i,j));
+                Progress=.11f+.63f*(i+1)/23;yield return null;
+            }
+            Loading="Garaj";
+            for(int i=0;i<13;i++){
+                Body((Model)i,0);
+                if(i<9)lowCars[i]=kit.Cache("Uzak/"+i,()=>Coachwork.Car((Model)i,Spec.All[i].Paint,true,true));
+                Progress=.74f+.17f*(i+1)/13;
+                if(i%4==3)yield return null;
+            }
+            wheel=kit.Cache("Jant",()=>Coachwork.Wheel());rim=kit.Cache("Motor",()=>Coachwork.Wheel(true));
+            prop=kit.Cache("Pervane",Coachwork.Propeller);
+            for(int i=0;i<7;i++)for(int j=0;j<(i==0?4:3);j++)
+                people[i,j]=kit.Cache("İnsan"+i+"/"+j,()=>People.Make(i,(People.Part)j));
+            contact=kit.Cache("İz",()=>{var g=new Geometry();g.Ellipse(0,0,0,.57f,.556f,0x252632);return g;});
+            brake=kit.Cache("Fren",()=>{var g=new Geometry();g.Panel(0,0,-.02f,.487f,.066f,0xff392a,S.Lamp);return g;});
+            charge=kit.Cache("Işık",()=>{var g=new Geometry();g.Tube(0,0,0,.077f,.14f,Mint,7,.04f,S.Lamp);return g;});
+            shot=kit.Cache("Atım",()=>Bolt(Mint));enemy=kit.Cache("Darbe",()=>Bolt(Orange));
+            turn=kit.Cache("Yön",()=>{var g=new Geometry();
+                for(int j=-1;j<=1;j+=2)g.Quad(V(j*.886f,0,-.37f),V(j*.886f,0,-.004f),V(0,0,.567f),V(0,0,.181f),Mint,S.Lamp);return g;});
+            ring=kit.Cache("Halka",()=>{var g=new Geometry();
+                for(int i=0;i<36;i++){
+                    float a=i*.174533f,b=(i+1)*.174533f;
+                    g.Strut(V(Mathf.Sin(a),Mathf.Cos(a),0),V(Mathf.Sin(b),Mathf.Cos(b),0),.024f,.024f,i%6==0?White:Gold,5,S.Lamp);
+                }return g;});
+            wake=kit.Cache("Köpük",()=>{var g=new Geometry();
+                for(int j=-1;j<=1;j+=2)g.Tri(V(j*.306f,0,.36f),V(j*1.033f,0,-1),V(j*.693f,0,-.623f),0x9ecfd0,S.Wake);
+                return g;});
+            trail=kit.Cache("Lastik",()=>{var g=new Geometry();g.Floor(0,0,0,.179f,1,0x303040,S.Shade);return g;});
+            plume=kit.Cache("İvme",()=>{var g=new Geometry();g.Strut(V(0,0,0),V(0,0,-.626f),.068f,.008f,0x6acaff,7,S.Lamp);return g;});
+            for(int i=0;i<signs.Length;i++)signs[i]=kit.Cache("İşaret"+i,()=>Sign(i));
+            Progress=1;
+        }
+        const int White=0xefffff;
+        static Geometry Bolt(int col){
+            var g=new Geometry();g.Box(0,-.047f,0,.094f,.094f,1.24f,col,S.Lamp,true);return g;
+        }
+        static Geometry Sign(int i){
+            var g=new Geometry();
+            int color=i==0?Gold:i==1?Mint:i==2?Red:i==3?Blue:i==4?Orange:White;
+            for(int j=0;j<16;j++){
+                float a=j*.3926991f,b=a+.325f;
+                var p=V(Mathf.Sin(a),0,Mathf.Cos(a));var q=V(Mathf.Sin(b),0,Mathf.Cos(b));
+                g.Quad(p*.923f,q*.923f,q,p,color,S.Lamp);
+            }
+            return g;
+        }
+        Mesh Body(Model model,int paint){
+            int i=(int)model;
+            if(cars[i,paint]==null)MakeBody(model,paint);
+            return cars[i,paint];
+        }
+        void MakeBody(Model m,int paint){
+            int color=paint==0?Spec.All[(int)m].Paint:Spec.Colors[paint];
+            cars[(int)m,paint]=kit.Cache("Araç"+m+":"+paint,()=>Coachwork.Body(m,color));
+        }
+        void Atmosphere(Session s,float t){
+            float n=s.Night,w=s.Wet;
+            float angle=s.Save.clock*.006544985f;
+            float dusk=1-Mathf.Abs(n*2-1);
+            var fog=Color.Lerp(DayFog,NightFog,n);
+            fog=Color.Lerp(fog,new Color(.96f,.498f,.309f),dusk*.66f);
+            fog=Color.Lerp(fog,new Color(.51f,.607f,.68f)*(1-.61f*n),w*.56f);
+            float reach=(low?460:830)*(1-w*.36f);
+            RenderSettings.fogColor=fog;
+            RenderSettings.fogStartDistance=reach*.18f;
+            RenderSettings.fogEndDistance=reach;
+            camera.backgroundColor=fog;
+            var dir=V(.67f*Mathf.Cos(angle)+.183f,.31f+.53f*(1-dusk),.643f+.21f*Mathf.Sin(angle)).normalized;
+            sun.transform.rotation=Quaternion.LookRotation(-dir);
+            sun.color=Color.Lerp(new Color(1,.912f,.791f),new Color(.53f,.686f,1),n);
+            sun.intensity=(.715f-.416f*n)*(1-w*.436f);
+            RenderSettings.ambientLight=fog*.754f;
+            Shader.SetGlobalVector(harbour,new Vector4(n,w,t,low?.02f:1));
+            Shader.SetGlobalVector(sunDir,dir);
+            Shader.SetGlobalColor(horizon,fog);
+        }
+        bool Visible(Vector3 p,float r){
+            for(int j=0;j<6;j++)if(planes[j].GetDistanceToPoint(p)<-r)return false;
+            return true;
+        }
+        void Draw(Mesh mesh,Matrix4x4 matrix,bool shadows=true){
+            if(shadows&&!low)Graphics.RenderMesh(near,mesh,0,matrix);else Graphics.RenderMesh(far,mesh,0,matrix);
+            Draws++;
+        }
+        static Matrix4x4 At(Vector3 pos,Quaternion rotation)=>Matrix4x4.TRS(pos,rotation,Vector3.one);
+        static Matrix4x4 Scale(Vector3 pos,float scale)=>Matrix4x4.TRS(pos,Quaternion.identity,Vector3.one*scale);
+        void Place(Mesh mesh,Vector3 pos,bool shadow=true)=>Draw(mesh,Matrix4x4.Translate(pos),shadow);
+        void Cityscape(){
+            Place(sea,Vector3.zero,false);Place(border,Vector3.zero,false);
+            if(Visible(V(900,32,1200),434))Place(airport,Vector3.zero);
+            if(Visible(V(-750,15,-1050),286))Place(docks,Vector3.zero);
+            for(int k=0;k<3;k++)if(Visible(V(250,36,Bridges[k]),261))Place(bridges[k],V(0,0,Bridges[k]));
+            float reach=RenderSettings.fogEndDistance+121;
+            int te=low?86:133,tm=low?181:288;
+            for(int z=South+50;z<North;z+=100){
+                if(Mathf.Abs(eye.z-z)>reach)continue;
+                for(int x=West+50;x<City.East;x+=100){
+                    if(x>0&&x<500||x>600&&z>900||x< -600&&z< -900)continue;
+                    var p=V(x,0,z);var d=(eye-p).sqrMagnitude;
+                    if(d>reach*reach)continue;
+                    int variant=Quarter.Variant(x,z);
+                    if(d>140*140&&!Visible(p+Vector3.up*31,94))continue;
+                    int lod=d<te*te?0:d<tm*tm?1:2;
+                    Place(blocks[variant,lod],p,lod==0);
+                }
+            }
+            for(int z=South;z<=North;z+=100){
+                var mesh=z==Bridge(z)?roadLink:road;
+                for(int j=0;j<2;j++){
+                    var v=V(500*j,0,z);
+                    if((v-eye).sqrMagnitude<reach*reach&&Visible(v,59))Draw(mesh,At(v,j==0?Quaternion.identity:East));
+                }
+            }
+            for(int j=0;j<4;j++){
+                var p=Sites[9+j].P;
+                var q=V(p.x<250?0:500,0,p.z);
+                if(Visible(q,39))Draw(ports[j],At(q,p.x<250?Quaternion.identity:East));
+            }
+            Draw(cart,At(V(15,.005f,77),Quaternion.Euler(0,90,0)));
+        }
+
+        static float Grade(Vehicle c){
+            if(c.Special)return 0;
+            float a=Height(c.Pos+c.Forward*c.HalfAxle),b=Height(c.Pos-c.Forward*c.HalfAxle);
+            return -Mathf.Atan2(a-b,2*c.HalfAxle);
+        }
+        void Car(Session s,Vehicle c,float extra,float time){
+            bool mine=c==s.Ride;
+            var delta=c.Pos-new Point(eye.x,eye.z);
+            float d=delta.Sq;
+            if(!mine&&!c.Special&&d>(low?125*125:236*236))return;
+            float y=c==s.Aircraft?c.Altitude:c.Special?-.68f:Height(c.Pos);
+            var pos=World(c.Pos,y);
+            if(!mine&&!Visible(pos,c.Special?21:5))return;
+            if(c==s.Ride||c.Role==Role.Traffic||c.Role==Role.Police)pos+=World(c.Velocity,0)*extra;
+            var heading=Quaternion.Euler(0,c.Angle*Rad,0);
+            float grade=Grade(c);
+            var basePose=At(pos,heading*Quaternion.Euler(grade*Rad,0,0));
+            bool close=mine||c.Special||c.Bike||d<(low?24*24:44*44);
+            if(!c.Special){
+                var stretch=V(c.Info.Width*.97f,1,c.Info.Length*.894f);
+                Draw(contact,basePose*Matrix4x4.TRS(V(0,.04f,0),Quaternion.identity,stretch),false);
+            }
+            if(!close){
+                Draw(lowCars[(int)c.Model],basePose,d<80*80);return;
+            }
+            if(c.Special&&c!=s.Aircraft)pos.y+=.084f*Mathf.Sin(time*2.019f+c.Pos.z*.08f);
+            if(!c.Special)pos.y+=c.Lift;
+            var rot=heading*Quaternion.Euler((c.Pitch+(mine||c.Special?0:grade))*Rad,0,c.Roll*Rad);
+            var body=At(pos,rot);
+            Draw(Body(c.Model,c.Record?.paint??0),body);
+            if(c.Special){
+                if(c==s.Aircraft){
+                    Draw(prop,body*At(V(0,1.48f,4.561f),Quaternion.Euler(0,0,mine?time*1277:0)));
+                }else if(mine) {
+                    if(s.Speed>1)Draw(wake,At(World(c.Pos,-1.019f),heading)*Matrix4x4.Scale(V(c.Info.Width*1.43f,1,c.Info.Length*.66f+s.Speed*.526f)),false);
+                    if(c!=s.Ship)Draw(people[0,0],body*Matrix4x4.Translate(V(-.441f,.219f,-.473f)));
+                }
+                return;
+            }
+            float radius=Coachwork.Radius(c.Model);
+            for(int i=0;i<(c.Bike?2:4);i++){
+                bool front=c.Bike?i==1:i>=2;
+                var at=Coachwork.Axle(c.Model,i);
+                var wheelRotation=Quaternion.Euler(0,front?c.Steering*26:0,0)*Quaternion.Euler(c.WheelAngle*Rad,0,0);
+                Draw(c.Bike?rim:wheel,basePose*Matrix4x4.TRS(at,wheelRotation,Vector3.one*radius),false);
+            }
+            if(c.Bike&&mine)Draw(people[0,3],body);
+            if(c.Brake&&!c.Bike)Draw(brake,body*Matrix4x4.Translate(V(0,c.Info.Height*.545f,-c.Info.Length*.501f)),false);
+            if(c.Boosting){
+                for(int j=-1;j<=1;j+=2)Draw(plume,body*Matrix4x4.Translate(V(j*c.Info.Width*.294f,.205f,-c.Info.Length*.5f)),false);
+            }
+        }
+        void Human(Person n,bool active,float time){
+            int i=n.Skin;
+            var p=World(n.Pos,Height(n.Pos));
+            float dist=(eye-p).sqrMagnitude;
+            if(!active&&(dist>(low?56*56:93*93)||!Visible(p,2)))return;
+            Draw(contact,Scale(p+V(0,.038f,0),.66f),false);
+            float wave=n.Down||n.Wait>time?0:Mathf.Sin(n.Walk);
+            bool aiming=n.Hostile&&!n.Down;
+            var pose=At(p+V(0,n.Down?.284f:.053f*Mathf.Abs(wave),0),Quaternion.Euler(0,n.Angle*Rad,0)*Quaternion.Euler(n.Down?-90:0,0,0));
+            Draw(people[i,0],pose);
+            for(int j=-1;j<=1;j+=2){
+                float a=j*wave;
+                Draw(people[i,2],pose*At(V(j*.108f,.861f,0),Quaternion.Euler(a*34,0,0)));
+                var arm=pose*At(V(j*.253f,1.34f,0),Quaternion.Euler(aiming?-80:a*-29-6,0,j*5));
+                Draw(people[i,1],arm);
+                if(aiming&&j==1)Draw(charge,arm*Matrix4x4.Translate(V(0,-.72f,.088f)),false);
+            }
+        }
+        void Navigation(Session s){
+            for(int j=0;j<Sites.Length;j++){
+                var site=Sites[j];
+                var anchor=World(site.P,Height(site.P)+.066f);
+                if((anchor-eye).sqrMagnitude>92*92||!Visible(anchor,4))continue;
+                int kind=site.Kind==SiteType.Shop?2:site.Kind==SiteType.Ferry?3:j==2?4:j>=15?5:1;
+                Draw(signs[kind],Scale(anchor,site.Building?2.44f:1.83f),false);
+            }
+            if(!s.Target.HasValue)return;
+            var goal=s.Target.Value;
+            if(s.Task==Job.Flight){
+                var previous=s.GateIndex==0?Sites[13].P:Races[2][s.GateIndex-1];
+                Draw(ring,Matrix4x4.TRS(World(goal,s.RingHeight),Quaternion.Euler(0,(goal-previous).Heading*Rad,0),Vector3.one*27),false);return;
+            }
+            if(s.AtSea)return;
+            var v=World(goal,Height(goal)+.094f);
+            var radius=s.Race?7.78f:2.64f;
+            Draw(signs[0],Scale(v,radius),false);
+            if(s.Race){
+                var next=goal-(s.GateIndex==0?s.Pos:Races[s.RaceId][s.GateIndex-1]);
+                Draw(ring,Matrix4x4.TRS(v,Quaternion.Euler(0,next.Heading*Rad,0),Vector3.one*radius),false);
+            }
+            var from=s.Pos;
+            int arrows=0;
+            for(int k=0;k<s.Route.Count&&arrows<10;k++){
+                var to=s.Route[k];var seg=to-from;var f=seg.Unit;
+                float len=seg.Length;
+                if((from-s.Pos).Sq>115*115)break;
+                var rot=Quaternion.Euler(0,seg.Heading*Rad,0);
+                for(float m=6;m<len-2&&arrows<10;m+=12){
+                    var here=from+f*m;
+                    float incline=Height(here+f*.68f)-Height(here-f*.68f);
+                    if(!Wall(here))Draw(turn,At(World(here,Height(here)+.088f),rot*Quaternion.Euler(-Mathf.Atan2(incline,1.36f)*Rad,0,0)),false);
+                    arrows++;
+                }
+                from=to;
+            }
+        }
+        readonly Matrix4x4[] rubber=new Matrix4x4[64];
+        readonly float[] until=new float[64];
+        int next;
+        Point last;
+        void TireMarks(Session s){
+            var v=s.Ride;
+            if(v!=null&&!v.Special&&!v.Bike&&Mathf.Abs(v.Slip)>3.3f){
+                var delta=s.Pos-last;
+                var len=delta.Length;
+                if(len>.47f){
+                    if(len<3){
+                        for(int j=-1;j<=1;j+=2){
+                            var spot=last+delta*.5f-v.Forward*v.HalfAxle+v.Forward.Right*(j*.88f);
+                            rubber[next]=Matrix4x4.TRS(World(spot,Height(spot)+.028f),Quaternion.Euler(0,delta.Heading*Rad,0),V(1,1,len+.08f));
+                            until[next]=s.Time+7;next=(next+1)%64;
+                        }
+                    }
+                    last=s.Pos;
+                }
+            }else last=s.Pos;
+            for(int i=0;i<64;i++)if(until[i]>s.Time)Draw(trail,rubber[i],false);
+        }
+        public void Render(Session s,float extra,float time,bool title){
+            Draws=0;eye=camera.transform.position;
+            Atmosphere(s,time);
+            GeometryUtility.CalculateFrustumPlanes(camera,planes);
+            Cityscape();
+            foreach(var c in s.Vehicles)Car(s,c,extra,time);
+            foreach(var n in s.Walkers)Human(n,false,s.Time);
+            foreach(var n in s.Rivals)Human(n,false,s.Time);
+            if(s.Ride==null){
+                s.Player.Hostile=s.Armed;Human(s.Player,true,s.Time);
+            }
+            foreach(var pulse in s.Shots)Draw(pulse.Friendly?shot:enemy,At(World(pulse.Pos,pulse.Y),Quaternion.Euler(0,pulse.Direction.Heading*Rad,0)),false);
+            if(!title){Navigation(s);TireMarks(s);}
+        }
+        public void Dispose(){
+            kit.Dispose();RenderSettings.skybox=previousSky;
+            if(sky!=null)UnityEngine.Object.Destroy(sky);
+        }
+    }
+}
