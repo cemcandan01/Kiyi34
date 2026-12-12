@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using static System.Math;
+using static Kiyi.City;
+using Kiyi;
+
+class Run
+{
+    static int checks;
+    static void Check(bool condition,string why){
+        checks++;if(!condition)throw new Exception(why);
+    }
+    static Session Start(){
+        var s=new Session();s.Resume();return s;
+    }
+    static void At(Session s,Point p){
+        if(s.Ride!=null){s.Ride.Pos=p;s.Ride.Stop();}else s.Player.Pos=p;
+        s.RefreshTarget();
+    }
+    static void Sim(Session s,float seconds,Controls c=default){
+        for(int i=0;i<Round(seconds*120)&&s.Page==Panel.Playing;i++)s.Step(c,Handling.Dt);
+    }
+    static void Graph(){
+        var s=Start();var points=new List<Point>(Stops);
+        foreach(var site in Sites)points.Add(site.P);
+        var route=new List<Point>();var bad=0;
+        foreach(var a in points)foreach(var b in points){
+            if((a-b).Sq<1)continue;
+            var prev=a;
+            if(!s.Roads.Plan(a,b,route))bad++;
+            foreach(var p in route){
+                if(!Clear(prev,p,.44f)){
+                    if(bad<6)Console.WriteLine("Blocked "+a+" -> "+b+" at "+prev+" / "+p);
+                    bad++;break;
+                }
+                prev=p;
+            }
+            Check((prev-b).Sq<1,"End point "+b);
+        }
+        Console.WriteLine("Routes: "+points.Count*(points.Count-1)+" | bad: "+bad);
+        Check(bad==0,"Unreachable destinations");
+        foreach(var car in s.Vehicles)if(!car.Special)Check(!Wall(car.Pos,car.Radius),"Spawn "+car.Pos);
+        foreach(var e in s.Rivals)Check(!Wall(e.Pos,.4f),"Invalid crew position "+e.Pos);
+    }
+    static void Drive(){
+        var v=new Vehicle(Model.Serce,Role.Owned,new Point(8,650),Session.Pi/2);
+        v.Velocity=new Point(19,0);Handling.MoveBody(v,.15f);
+        Check(v.Pos.x>10&&Height(v.Pos)>.1f,"Curb");
+        v.Pos=new Point(-89,-350);v.Angle=Session.Pi/4;v.Velocity=new Point(21,21);
+        Handling.MoveBody(v,.04f);
+        Check(v.Velocity.Length>=20,"Tangential velocity");
+        v.Angle=0;v.Pos=default;v.Velocity=new Point(0,30);
+        var other=new Vehicle(Model.Serce,Role.Street,new Point(0,4));
+        Handling.Collide(v,other);
+        Check(other.Speed>10&&v.Speed>10,"Momentum transfer");
+        Check(Abs(other.Speed+v.Speed-30)<.001,"Linear momentum");
+        var control=new Controls{Gas=1};
+        foreach(Model m in new[]{Model.Courier,Model.Serce,Model.Yakamoz}){
+            v=new Vehicle(m,Role.Owned,default);
+            for(int i=0;i<720;i++)Handling.Integrate(v,control,Handling.Dt,0);
+            Console.WriteLine(m+" 6s: "+(v.Speed*3.6f).ToString("F2")+" km/h");
+            Check(v.Speed>25&&v.Speed<=v.Info.Top+.5f,"Acceleration");
+            for(int i=0;i<900;i++)Handling.Integrate(v,new Controls{Gas=-1},Handling.Dt,0);
+            Check(v.Speed>=-10.51f&&v.Speed<0,"Reverse");
+        }
+    }
+    static void Jobs(){
+        var s=Start();
+        Check(s.Save.money==800&&s.Ride==null&&s.Own==null,"Starting conditions");
+        Check(!s.Save.Buy(1)&&!s.Accept(Job.Taxi),"Money gate");
+        Check(s.Accept(Job.Meals),"Offer");
+        Sim(s,.94f,new Controls{Gas=1,Steer=1});
+        s.ToggleRide();
+        Check(s.Ride==s.Scooter&&s.Loaded,"Scooter from spawn");
+        for(int i=0;i<3;i++){
+            if(!s.Loaded){At(s,s.Pickup);s.Use();}
+            At(s,s.Drop);s.Use();
+            Check(s.Save.packages==i+1,"Package count");
+            if(i<2)Check(s.Accept(Job.Cargo),"Cargo offer");
+        }
+        Check(s.Save.Buy(1),"First purchase");
+        s.Enter(s.CallCar(Sites[8].P,0));
+        Check(s.Accept(Job.Taxi),"Passenger call");
+        At(s,s.Pickup);s.Use();At(s,s.Drop);s.Use();
+        Check(s.Save.fares==1&&s.Save.bestStreak==4,"Taxi payment");
+        s.Save.money+=20000;Check(s.Save.Upgrade(0)&&s.Save.Current.motor==1,"Tune");
+        Check(s.Save.Buy(2)&&s.Save.Current.motor==0,"Separate upgrades");
+        var next=new Session(s.Save);Check(next.Own.Model==Model.Taxi&&next.Save.Count==2,"Resume");
+        At(next,next.Vehicles.Find(v=>v.Model==Model.Kuzgun).Pos);next.ToggleRide();
+        Check(next.Ride==null,"Level restriction");
+    }
+    static void Story(){
+        var s=Start();
+        for(int i=0;i<7;i++){
+            s.Unmark();s.Enter(null);s.RefreshTarget();
+            if(s.Current.Shop<0){
+                At(s,s.Target.Value);s.ToggleRide();
+                Check(s.Ride!=null&&(int)s.Ride.Model==s.Current.Car,"Chapter vehicle "+i);
+            }else{
+                At(s,s.Target.Value);s.Use();
+                Check(s.Page==Panel.Heist,"Shop "+i);
+                for(int j=0;j<1500&&s.Page==Panel.Heist;j++){
+                    s.Rhythm(.0125f);if(Abs(s.Needle-s.PuzzleCentre)<.045f)s.Beat();
+                }
+            }
+            Check(s.Buyer==s.Current.Destination&&s.Heat>0,"Buyer "+i);
+            int k=0;foreach(var c in s.Cops)c.Pos=new Point(-900,1500-100*k++);
+            Sim(s,8.6f);
+            Check(s.Heat==0,"Escape "+i);
+            At(s,Sites[s.Buyer].P);Sim(s,.05f);
+            Check(s.Page==Panel.Report&&s.Save.chapter==i+1,"Chapter "+i);
+            s.Resume();
+        }
+        Check(s.Save.sales==4&&s.Save.heists==3&&s.Save.Level==5&&s.Own.Model==Model.Kuzgun,"Story rewards");
+        Console.WriteLine("All seven chapters completed");
+    }
+    static void Flight(){
+        var s=Start();At(s,Sites[13].P);s.ToggleRide();
+        Check(s.Ride==s.Aircraft,"Board plane");
+        for(int i=0;i<18000&&s.Race;i++){
+            var v=s.Ride;var delta=s.Gate-s.Pos;float turn=Wrap(delta.Heading-v.Angle);
+            float limit=v.Altitude<3?46:Abs(turn)>.28f?31:delta.Length>130?64:42;
+            var c=new Controls{Steer=Abs(turn)>.004?Sign(turn):0,Gas=v.Speed<limit?1:v.Speed>limit+1?-1:0,
+                Climb=Abs(v.Altitude-s.RingHeight)>2?Sign(s.RingHeight-v.Altitude):0};
+            s.Step(c,Handling.Dt);
+        }
+        Console.WriteLine("Flight: "+s.Time+"s "+s.Pos+" gate "+s.GateIndex);
+        Check(s.Save.records[2]>0&&s.Save.money==18800,"Air course");
+        s.Recover();s.ToggleRide();Check(s.Ride==null,"Plane exit");
+    }
+    static void Boat(){
+        for(int i=0;i<4;i++){
+            var s=Start();At(s,Sites[i+9].P);s.Use();
+            Check(s.Page==Panel.Crossing,"Port "+i);
+            s.BoardFerry();Sim(s,55);
+            Check(s.Ride==null&&(s.Pos-Sites[9+(i^1)].P).Sq<1,"Ferry destination");
+        }
+        var t=Start();At(t,Sites[9].P);t.ToggleRide();
+        Sim(t,15.2f,new Controls{Gas=1});
+        Check(t.Pos.x>450,"Boat crossing "+t.Pos);
+        t.ToggleRide();Check(t.Ride==null,"Dock");
+    }
+    static void Street(){
+        var s=Start();At(s,s.Walkers[0].Pos);s.Use();
+        Check(s.Page==Panel.Talk,"Talk");s.Resume();s.Snatch();Check(s.Purse>0&&s.Heat>0,"Snatch");
+        s.Respawn(false);s.Resume();s.Player.Health=30;s.Heal();
+        Check(s.Player.Health==85&&s.Save.medkits==0,"Health");
+        s.Pursuit(1);s.Cops[0].Pos=s.Pos+new Point(0,10);Sim(s,.1f);
+        Check(s.Cops[0].Officer!=null,"Police dismount");
+        s.Respawn(false);s.Resume();Check(s.Accept(Job.Depot),"Depot");
+        foreach(var n in s.Rivals)s.Hit(n,90);
+        Check(s.CrewLeft==0&&s.Save.contracts==1,"Depot payout");
+        s=Start();At(s,s.Target.Value);s.ToggleRide();Sim(s,30);
+        Check(s.Page==Panel.Report&&s.Heat==0,"Arrest");
+    }
+    public static void Main(){
+        Graph();Drive();Jobs();Story();Flight();Boat();Street();
+        Console.WriteLine("PASS "+checks+" checks");
+    }
+}
