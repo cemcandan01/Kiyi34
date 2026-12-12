@@ -133,7 +133,14 @@ class Run
         for(int i=0;i<4;i++){
             var s=Start();At(s,Sites[i+9].P);s.Use();
             Check(s.Page==Panel.Crossing,"Port "+i);
-            s.BoardFerry();Sim(s,55);
+            s.BoardFerry();
+            float gap=100;
+            for(int frame=0;frame<7200&&s.Ride==s.Ship;frame++){
+                s.Step(default,1/120f);
+                if(Abs(s.Ship.Pos.z-Bridge(s.Ship.Pos.z))<24)gap=Min(gap,Deck(s.Ship.Pos.x)-.876f-12.44f);
+                if((s.Ship.Pos-new Point(346,-312)).Sq<29*29)throw new Exception("Island collision");
+            }
+            Check(gap>1,"Clearance under bridge "+i+" "+gap);
             Check(s.Ride==null&&(s.Pos-Sites[9+(i^1)].P).Sq<1,"Ferry destination");
         }
         var t=Start();At(t,Sites[9].P);t.ToggleRide();

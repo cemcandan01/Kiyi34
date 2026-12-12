@@ -8,14 +8,32 @@ namespace Kiyi
         public int FerryEnd=>PortIndex%2==0?PortIndex+1:PortIndex-1;
         public float Passage;
         Point sailFrom,sailTo;
-        float sailDuration;
+        float sailDuration,travelled;
+        readonly Point[] waypoints=new Point[7];
+        int sailIndex,sailCount;
+        void LayCourse(){
+            sailCount=0;
+            waypoints[sailCount++]=sailFrom;
+            // The tall funnel must clear the central bridge spans in both directions.
+            if(PortIndex>=2){
+                waypoints[sailCount++]=new Point(185,407);
+                waypoints[sailCount++]=new Point(236,180);
+                waypoints[sailCount++]=new Point(233,-447);
+                waypoints[sailCount++]=new Point(260,-636);
+                waypoints[sailCount++]=new Point(316,-751);
+                if(PortIndex==3)System.Array.Reverse(waypoints,1,sailCount-1);
+            }
+            waypoints[sailCount++]=sailTo;
+            sailDuration=0;travelled=0;sailIndex=1;
+            for(int i=1;i<sailCount;i++)sailDuration+=(waypoints[i]-waypoints[i-1]).Length/31;
+        }
         public void BoardFerry(){
             if(Ride!=null||Heat>0||PortIndex<0||PortIndex>=4)return;
             var a=Sites[9+PortIndex].P;var b=Sites[9+FerryEnd].P;
             float s=a.x<250?1:-1;
             sailFrom=a+new Point(s*38,0);sailTo=b-new Point(s*38,0);
-            Ship.Pos=sailFrom;Ship.Angle=(sailTo-sailFrom).Heading;Ship.Velocity=Ship.Forward*31;
-            Passage=0;sailDuration=(sailTo-sailFrom).Length/31;
+            LayCourse();Ship.Pos=sailFrom;Ship.Angle=(waypoints[1]-sailFrom).Heading;Ship.Velocity=Ship.Forward*31;
+            Passage=0;
             Enter(Ship);Marker=null;Resume();
         }
         void TakeSpecial(Vehicle c){
@@ -73,9 +91,14 @@ namespace Kiyi
         void Pilot(Controls u,float dt){
             var c=Ride;
             if(c==Ship){
-                Passage=Min(1,Passage+dt/sailDuration);
-                Ship.Pos=sailFrom+(sailTo-sailFrom)*Passage;
-                if(Passage>=1)LeaveSpecial();
+                travelled+=dt;Passage=Min(1,travelled/sailDuration);
+                var dir=waypoints[sailIndex]-c.Pos;
+                c.Angle=Wrap(c.Angle+Clamp(Wrap(dir.Heading-c.Angle),-dt*.51f,dt*.51f));
+                c.Velocity=dir.Unit*31;
+                if(dir.Sq<=31*31*dt*dt){
+                    c.Pos=waypoints[sailIndex++];
+                    if(sailIndex>=sailCount){Passage=1;LeaveSpecial();}
+                }else c.Pos+=c.Velocity*dt;
                 return;
             }
             float v=c.Speed;
