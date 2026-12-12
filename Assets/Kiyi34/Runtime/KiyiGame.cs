@@ -76,6 +76,7 @@ namespace Kiyi
             if(!Started)s.Show(Panel.Title);
             else if(s.Page==Panel.Heist)s.EndPuzzle(false);
             else if(s.Page==Panel.Paint)s.Show(Panel.Tuner);
+            else if(s.Page==Panel.Shelf)s.Show(Panel.Journal);
             else if(s.Page==Panel.Settings||s.Page==Panel.Reset||s.Page==Panel.Help)s.Show(Panel.Pause);
             else s.Resume();
         }

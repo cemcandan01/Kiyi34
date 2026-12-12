@@ -161,8 +161,29 @@ class Run
         s=Start();At(s,s.Target.Value);s.ToggleRide();Sim(s,30);
         Check(s.Page==Panel.Report&&s.Heat==0,"Arrest");
     }
+    static void Collection(){
+        var s=Start();
+        var path=new List<Point>();
+        Check(!s.Collect(-1)&&!s.Collect(10)&&!s.Collect(0),"Collect proximity");
+        for(int i=0;i<Session.Shelf.Length;i++){
+            var p=Session.Shelf[i].P;
+            Check(!Wall(p,.43f),"Miniature inside wall "+i);
+            Check(s.Roads.Plan(s.Roads.Nearest(p),p,path),"Miniature access "+i);
+            At(s,p);s.Use();
+            Check(s.Collected(i)&&s.CollectionSize==i+1,"Collection "+i);
+            Check(!s.Collect(i),"Duplicate pickup");
+        }
+        Check(s.Save.money==8950&&s.Save.xp==160,"Collection rewards");
+        var resumed=new Session(s.Save);
+        Check(resumed.CollectionSize==8&&resumed.PaintPrice==0,"Shelf persisted");
+        resumed.Save.Buy(1);var v=resumed.CallCar(new Point(4,60),0);
+        v.Health=60;Check(resumed.RepairPrice==800,"Reduced price");
+        Check(resumed.Repair()&&resumed.Save.money==650&&v.Health==100,"Service");
+        Check(resumed.Respray(4)&&resumed.Save.money==650&&v.Color==Spec.Colors[4],"Paint");
+        Check(!resumed.Respray(99)&&!resumed.Respray(4),"Reject paint");
+    }
     public static void Main(){
-        Graph();Drive();Jobs();Story();Flight();Boat();Street();
+        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();
         Console.WriteLine("PASS "+checks+" checks");
     }
 }

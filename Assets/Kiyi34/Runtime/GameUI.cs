@@ -145,6 +145,7 @@ namespace Kiyi
                     case Panel.Settings:Settings();break;
                     case Panel.Help:Help();break;
                     case Panel.Journal:Journal();break;
+                    case Panel.Shelf:Collection();break;
                     case Panel.Heist:Heist();break;
                     case Panel.Talk:Conversation();break;
                     case Panel.Crossing:Port();break;
@@ -238,6 +239,7 @@ namespace Kiyi
         void Journal(){
             Box("KIYI 34    /    KARİYER","Günlük",944,685);
             float x=left+29,y=top+127;
+            if(Tap(left+566,top+30,245,37,"1/64    Vitrin",s.CollectionSize+" / 8",Amber))Open(Panel.Shelf);
             Label(x,y,400,27,"SEVİYE  "+levels[save.Level]+"     /     "+save.xp+" XP",17,Aqua,true);
             Bar(x,y+38,397,6,save.Level==5?1:(save.xp%200)/200f);
             Label(x,y+55,414,62,save.Level==5?"Tüm araç sınıfları açık":"Sıradaki   /   "+Session.Unlocks(save.Level+1),16,White,false,TextAnchor.MiddleLeft,true);
@@ -261,6 +263,27 @@ namespace Kiyi
                 Label(x,y+351+j*42,271,36,Session.JobNames[j+6],18,Sub);
                 Right(x,y+351+j*42,407,36,save.records[j]<=0?"—":save.records[j].ToString("0.00",tr)+" sn",18,White);
             }
+        }
+        int shelfIndex;
+        void Collection(){
+            Box("EFE’NİN KOLEKSİYONU    /    1:64","Vitrin    "+s.CollectionSize+" / 8",898,648);
+            float x=left+28,y=top+125;
+            for(int i=0;i<Session.Shelf.Length;i++){
+                var item=Session.Shelf[i];
+                if(Tap(x,y+i*60,374,52,"0"+(i+1)+"    "+Spec.All[(int)item.Car].Name,s.Collected(i)?"Vitrinde":item.Place,i==shelfIndex?Aqua:0))shelfIndex=i;
+            }
+            x+=408;
+            var pick=Session.Shelf[shelfIndex];
+            Label(x,y,430,42,pick.Place,28,Amber,true);
+            Label(x,y+55,424,128,pick.Note+"\n\nYaklaş, araçtan in ve E ile modeli topla.",18,White,false,TextAnchor.UpperLeft,true);
+            if(Tap(x,y+209,430,51,s.Collected(shelfIndex)?"Toplandı":"Yakınlarına rota çiz","",Coral,!s.Collected(shelfIndex))){
+                var road=s.Roads.Nearest(pick.P);
+                s.Mark(road,"1/64   •   "+pick.Place);
+            }
+            Label(x,y+298,424,31,"KOLEKSİYON ÖDÜLLERİ",15,Sub,true);
+            Label(x,y+341,424,38,"4 model    /    Onarımda %20 indirim",18,s.CollectionSize>=4?Aqua:White,true);
+            Label(x,y+388,424,38,"8 model    /    Ücretsiz boya ve ₺5.000",18,s.CollectionSize>=8?Aqua:White,true);
+            Bar(x,y+449,428,7,s.CollectionSize/8f);
         }
         void Work(Job job){
             if(!s.Accept(job)){

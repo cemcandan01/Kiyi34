@@ -274,6 +274,15 @@ namespace Kiyi
                 int kind=site.Kind==SiteType.Shop?2:site.Kind==SiteType.Ferry?3:j==2?4:j>=15?5:1;
                 Draw(signs[kind],Scale(anchor,site.Building?2.44f:1.83f),false);
             }
+            for(int i=0;i<Session.Shelf.Length;i++){
+                if(s.Collected(i))continue;
+                var item=Session.Shelf[i];
+                var p=World(item.P,Height(item.P)+.055f);
+                if((eye-p).sqrMagnitude>65*65||!Visible(p,3))continue;
+                Draw(signs[0],Scale(p,1.17f),false);
+                p.y+=1.16f+.158f*Mathf.Sin(s.Time*1.74f+i);
+                Draw(lowCars[(int)item.Car],Matrix4x4.TRS(p,Quaternion.Euler(0,s.Time*55,0),Vector3.one*.271f));
+            }
             if(!s.Target.HasValue)return;
             var goal=s.Target.Value;
             if(s.Task==Job.Flight){

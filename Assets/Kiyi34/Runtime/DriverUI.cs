@@ -24,6 +24,8 @@ namespace Kiyi
             if(s.AtSea)return "F    İskelede in      R    En yakın iskele";
             if(s.Heat>0)return s.Ride==null?"Shift    Koş      B    Darbe modu      T    Sağlık":"Boşluk    El freni      Shift    Takviye";
             if(s.ServiceNear())return !s.CorrectRide?"Göreve uygun araca bin":s.Speed>3.2f?"Teslimat için yavaşla":s.Loaded?"E    Teslim et":"E    Teslim al";
+            var pick=s.ClosestMini(3.5f);
+            if(pick>=0&&s.Ride==null)return "E    1/64 modelini al   /   "+Spec.All[(int)Session.Shelf[pick].Car].Name;
             int site=s.SiteNear(8);
             var vehicle=s.Nearby();
             string f=vehicle==null?"":!s.CanTake(vehicle)?"Sv. "+vehicle.Info.Tier+"   "+vehicle.Info.Name:
@@ -147,6 +149,12 @@ namespace Kiyi
                 int c=s.HitMark>0?Danger:White;
                 Fill(x-14,y,10,2,c);Fill(x+5,y,10,2,c);Fill(x,y-14,2,10,c);Fill(x,y+5,2,10,c);
                 Bar(middle-73,669,146,6,s.Energy/100);
+            }
+            int toy=s.ClosestMini(33);
+            if(toy>=0&&s.Heat==0){
+                Fill(W-274,198,248,56,Navy,.912f);
+                Center(W-274,198,248,26,"1 / 64     •     VİTRİN",14,Amber);
+                Center(W-274,222,248,26,Session.Shelf[toy].Place,15,White);
             }
             if(s.CallEnd>s.Time){
                 Fill(middle-239,30,478,75,Navy,.934f);

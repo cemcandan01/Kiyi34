@@ -28,7 +28,7 @@ namespace Kiyi
             Label(middle-162,top+52,490,25,"SV. "+levels[car.Tier]+"    /    "+(file.owned?"GARAJINDA":"SATIŞTA")+"    /    Fare tekerleğiyle çevir",15,Sub);
             if(Tap(middle+492,top+23,88,42,"Geri")){game.Return();swatch=-1;}
             Fill(middle-184,535,786,227,Navy,.973f);
-            string[] fields={"HIZ","İVMELENME","TUTUŞ","SAGLAMLIK"};
+            string[] fields={"HIZ","İVMELENME","TUTUŞ","SAĞLAMLIK"};
             float[] ratings={(car.Top+file.motor*3.6f)/90,(car.Accel*(1+file.motor*.112f))/25,(car.Grip+file.grip*.73f)/14,file.health*.01f};
             for(int i=0;i<4;i++){
                 float xx=middle-162+188*i;
@@ -75,10 +75,9 @@ namespace Kiyi
             if(Tap(left+21,top+523,349,53,"Koleksiyon ve satın alma"))Open(Panel.Shop);
             float health=s.Own.Health;
             record.health=health;
-            int price=Mathf.CeilToInt((100-health)*25);
+            int price=s.RepairPrice;
             if(Tap(left+21,top+588,349,53,"Onarım",price>0?Money(price):"Tam",0,price>0)){
-                if(save.money<price)Notice("Bakiye yetersiz.");
-                else{save.money-=price;s.Own.Health=record.health=100;s.Sfx(2);s.Checkpoint();}
+                if(!s.Repair())Notice("Bakiye yetersiz.");
             }
             Label(middle-162,608,738,57,"Her araç kendi motor, tutuş, dayanıklılık ve boya ayarını saklar.",17,Sub);
             if(Tap(middle-162,678,740,58,"Garajdan çık","",Coral))s.Resume();
@@ -93,9 +92,9 @@ namespace Kiyi
                 Fill(left+308,y+9,43,28,i==0?Spec.All[save.selected].Paint:Spec.Colors[i]);
             }
             Label(middle-162,610,702,48,"Renk önizlemesi    /    "+Spec.ColorNames[swatch],18,Sub);
-            if(Tap(middle-162,678,740,58,"Boyayı uygula","₺1.200",Coral,save.Current.paint!=swatch)){
-                if(save.money<1200)Notice("Bakiye yetersiz.");
-                else{save.money-=1200;save.Current.paint=swatch;s.Checkpoint();s.Sfx(3);swatch=-1;Open(Panel.Tuner);}
+            if(Tap(middle-162,678,740,58,"Boyayı uygula",s.PaintPrice==0?"Vitrin hediyesi":Money(s.PaintPrice),Coral,save.Current.paint!=swatch)){
+                if(!s.Respray(swatch))Notice("Bakiye yetersiz.");
+                else{swatch=-1;Open(Panel.Tuner);}
             }
         }
     }

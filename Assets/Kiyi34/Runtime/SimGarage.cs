@@ -57,7 +57,7 @@ namespace Kiyi
             get {int n=0;foreach(var c in cars)if(c.owned)n++;return n;}
         }
         public bool Valid(){
-            if(schema!=1||money<0||xp<0||chapter<0||chapter>7||medkits<0||cars==null||cars.Length!=9||
+            if(schema!=1||stamps<0||stamps>255||money<0||xp<0||chapter<0||chapter>7||medkits<0||cars==null||cars.Length!=9||
                 records==null||records.Length!=3||selected< -1||selected>=9||selected==3||float.IsNaN(clock))return false;
             foreach(var v in cars)if(v==null||v.paint<0||v.paint>=Spec.Colors.Length||v.motor<0||v.grip<0||v.armor<0||
                 v.motor>3||v.grip>3||v.armor>3||float.IsNaN(v.health)||v.health<0||v.health>100)return false;

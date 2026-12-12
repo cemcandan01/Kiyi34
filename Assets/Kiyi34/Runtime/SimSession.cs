@@ -5,7 +5,7 @@ using static Kiyi.City;
 
 namespace Kiyi
 {
-    public enum Panel { Playing, Title, Pause, Phone, Intro, Story, Map, Shop, Tuner, Talk, Heist, Crossing, Report, Help, Reset, Journal, Settings, Paint }
+    public enum Panel { Playing, Title, Pause, Phone, Intro, Story, Map, Shop, Tuner, Talk, Heist, Crossing, Report, Help, Reset, Journal, Settings, Paint, Shelf }
     public enum Job { None, Meals, Cargo, Taxi, Favor, Depot, Sprint, Circuit, Flight }
     public sealed partial class Session
     {
@@ -212,6 +212,7 @@ namespace Kiyi
             if(Speed>3.2f){Notify("Önce yavaşla");return;}
             if(Heat>0){Notify("Önce takibi bitir");return;}
             if(ServiceNear()){Serve();return;}
+            if(Ride==null&&Collect(ClosestMini(3.5f)))return;
             int i=SiteNear(8);
             if(i==Buyer&&Buyer>=0){CompleteSale();return;}
             if(i>=0){

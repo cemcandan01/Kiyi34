@@ -64,9 +64,9 @@ namespace Kiyi
         }
         public void Title(float t){
             // Low orbit above the western promenade, looking across the suspension bridge.
-            var p=V(8+Mathf.Sin(t*.119f)*6,10.4f+Mathf.Cos(t*.093f),66+Mathf.Cos(t*.103f)*13);
-            cam.transform.SetPositionAndRotation(p,Quaternion.LookRotation(V(179,17,294)-p));
-            cam.fieldOfView=54;snap=true;
+            var p=V(20.4f+Mathf.Sin(t*.113f)*2.31f,10f+Mathf.Cos(t*.093f)*.9f,-96+Mathf.Cos(t*.101f)*3);
+            cam.transform.SetPositionAndRotation(p,Quaternion.Euler(4.58f,15.47f+Mathf.Sin(t*.113f)*1.14f,0));
+            cam.fieldOfView=55.44f;snap=true;
         }
         public void Drive(Session s,float dt,float extra){
             var ride=s.Ride;
