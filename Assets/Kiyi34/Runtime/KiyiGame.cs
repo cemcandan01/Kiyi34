@@ -15,6 +15,8 @@ namespace Kiyi
         public bool Ready {get;private set;}
         public bool Stats {get;private set;}
         public bool Muted {get;private set;}
+        readonly FrameSample timing=new FrameSample();
+        public FrameSample Timing=>timing;
         public float Fps {get;private set;}
         public float Milliseconds {get;private set;}
         public int QualityChanges {get;private set;}
@@ -58,7 +60,7 @@ namespace Kiyi
             Debug.Log("Kıyı 34 hazır • "+Harbour.MeshCount+" model • "+Harbour.Vertices+" köşe");
         }
         public void Begin(bool reset){
-            if(reset)State=new Session();
+            timing.Clear();if(reset)State=new Session();
             Started=true;Harbour.Configure(Profile.low);
             Orbit.Reset(State);nextSave=State.Time+32;
             if(!Store.HasProfile||reset)State.Show(Panel.Intro);
@@ -66,7 +68,7 @@ namespace Kiyi
             State.Checkpoint();
         }
         public void Quality(){
-            Profile.low=!Profile.low;
+            timing.Clear();Profile.low=!Profile.low;
             Harbour.Configure(Profile.low);QualityChanges++;
             if(Started)State.Checkpoint();
         }
@@ -142,6 +144,15 @@ namespace Kiyi
             if(!Ready)return;
             float dt=Mathf.Min(.10f,Time.unscaledDeltaTime);
             if(Down(KeyCode.F3))Stats=!Stats;
+            if(State.Page==Panel.Playing&&focused){
+                if(Down(KeyCode.F8)){
+                    if(timing.Running||timing.Complete)timing.Clear();
+                    else{timing.Start();Stats=true;}
+                }else if(timing.Running){
+                    timing.Add(Time.unscaledDeltaTime);
+                    if(timing.Complete)Debug.Log($"Kiyi34 | {Screen.width}x{Screen.height} | low {Profile.low} | {timing.Count} frames | mean {timing.AverageFps:F1} FPS | median {timing.Median:F2} ms | p99 {timing.P99:F2} ms | >33.33ms {timing.OverBudget}");
+                }
+            }
             if(focused)Commands(dt);
             if(Started)Store.Queue(State);
             audioStreet.Update(State,Muted||!focused);

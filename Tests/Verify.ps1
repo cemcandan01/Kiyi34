@@ -24,7 +24,7 @@ Invoke-Compiler ($net+$engine+@('/t:library',"/out:`"$out\Kiyi.dll`"","`"$rt\*.c
 Invoke-Compiler ($net+$engine+$editorRefs+@('/t:library','/define:UNITY_EDITOR',"/out:`"$out\EditorRuntime.dll`"","`"$rt\*.cs`""))
 Invoke-Compiler ($net+$engine+$editorRefs+@('/t:library','/define:UNITY_EDITOR',"/reference:`"$out\EditorRuntime.dll`"","/out:`"$out\KiyiEditor.dll`"","`"$ed\*.cs`""))
 $framework=$base+@("/reference:`"$mono\mscorlib.dll`"","/reference:`"$mono\System.dll`"","/reference:`"$mono\System.Core.dll`"","/reference:`"$mono\Facades\netstandard.dll`"")
-Invoke-Compiler ($framework+@('/t:exe',"/out:`"$out\Smoke.exe`"","`"$rt\Sim*.cs`"","`"$PSScriptRoot\Run.cs`"","`"$PSScriptRoot\Pilot.cs`""))
+Invoke-Compiler ($framework+@('/t:exe',"/out:`"$out\Smoke.exe`"","`"$rt\Sim*.cs`"","`"$rt\FrameSample.cs`"","`"$PSScriptRoot\Run.cs`"","`"$PSScriptRoot\Pilot.cs`""))
 & "$u\MonoBleedingEdge\bin\mono.exe" "$out\Smoke.exe"
 if($LASTEXITCODE -ne 0){throw 'Simulation tests failed'}
 Invoke-Compiler ($framework+$engine+@('/t:exe',"/out:`"$out\Models.exe`"","/reference:`"$out\Kiyi.dll`"","`"$PSScriptRoot\Models.cs`""))

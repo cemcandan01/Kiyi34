@@ -211,7 +211,7 @@ namespace Kiyi
             }
             if(Tap(x,y+126,606,53,"34 FM",save.music?"Açık":"Kapalı")){save.music=!save.music;s.Checkpoint();}
             if(Tap(x,y+189,606,53,"Tüm sesler",game.Muted?"Kapalı":"Açık"))game.Mute();
-            Label(x,y+270,606,98,"Akıcı profil gerçek zamanlı gölgeleri ve kenar yumuşatmayı kapatır. Detay mesafesini azaltır. F3 ile kare sürelerini karşılaştırabilirsin.",18,Sub,false,TextAnchor.MiddleLeft,true);
+            Label(x,y+270,606,98,"Akıcı profil gerçek zamanlı gölgeleri ve kenar yumuşatmayı kapatır. Detay mesafesini azaltır. F3 ile sayaçları aç. Sürüşte F8 ile 20 saniyelik test yap.",18,Sub,false,TextAnchor.MiddleLeft,true);
         }
         void Help(){
             Box("SÜRÜCÜ EL KİTABI","Kontroller",982,667);

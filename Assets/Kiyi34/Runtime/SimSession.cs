@@ -87,6 +87,7 @@ namespace Kiyi
             return Own;
         }
         public void Enter(Vehicle c){
+            if(Ride!=null&&Ride!=c&&Ride.Mine)Ride.Record.health=Ride.Health;
             Ride=c;CameraYaw=c?.Angle??Player.Angle;Armed=false;Revision++;NextRoute=0;
         }
         void SeedCity(){
@@ -174,7 +175,7 @@ namespace Kiyi
                 for(int i=0;i<4;i++){
                     var spot=Pos+(i<2?f.Right*1.92f:f*3.05f)*(i%2==0?-1:1);
                     if(Wall(spot,.39f))continue;
-                    Player.Pos=spot;Player.Angle=Ride.Angle;Ride.Stop();Ride=null;Revision++;NextRoute=0;Sfx(1);return;
+                    Player.Pos=spot;Player.Angle=Ride.Angle;Ride.Stop();Enter(null);Checkpoint();Sfx(1);return;
                 }
                 Notify("Kapılar sıkıştı. Biraz ilerle.");return;
             }
@@ -203,7 +204,7 @@ namespace Kiyi
             else if(Abs(p.x-Snap(p.x))<Abs(p.z-Snap(p.z)))p.x=Snap(p.x);
             else p.z=Snap(p.z);
             if(Wall(p,1.3f))p=Roads.Nearest(p);
-            if(Ride!=null){Ride.Stop();Ride.Pos=p;Ride.Angle=Strait(p.x)?Pi/2:0;CameraYaw=Ride.Angle;}
+            if(Ride!=null){Ride.Stop();Ride.Lift=0;Ride.Pos=p;Ride.Angle=Strait(p.x)?Pi/2:0;CameraYaw=Ride.Angle;}
             else Player.Pos=p;
             Revision++;Notify("Yola döndün");
         }

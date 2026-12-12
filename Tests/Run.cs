@@ -182,8 +182,16 @@ class Run
         Check(resumed.Respray(4)&&resumed.Save.money==650&&v.Color==Spec.Colors[4],"Paint");
         Check(!resumed.Respray(99)&&!resumed.Respray(4),"Reject paint");
     }
+    static void Performance(){
+        var frames=new FrameSample();frames.Start();frames.Add(float.NaN);frames.Add(0);
+        for(int i=0;i<2400;i++)frames.Add(i%50==0?.04f:.01f);
+        Check(frames.Complete&&frames.Elapsed>=20&&frames.Count>1800,"Sample duration");
+        Check(Abs(frames.P99-40)<.01&&Abs(frames.Median-10)<.01,"Frame time percentiles");
+        Check(frames.OverBudget>36,"Hitch count");
+        frames.Clear();Check(!frames.Running&&!frames.Complete,"Reset sample");
+    }
     public static void Main(){
-        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();Pilot.Replay();
+        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();Performance();Pilot.Replay();
         Console.WriteLine("PASS "+checks+" checks");
     }
 }

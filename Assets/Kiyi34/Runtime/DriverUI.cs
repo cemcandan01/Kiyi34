@@ -7,14 +7,21 @@ namespace Kiyi
 {
     public sealed partial class GameUI
     {
-        string cash,level,vitals,objective,subtitle,tip,banner,eta,distance,speedName,speedUnit,perf,clock;
+        string results="",cash,level,vitals,objective,subtitle,tip,banner,eta,distance,speedName,speedUnit,perf,clock;
         int lastRevision=-1;
         float repaintAt,statsAt;
         void Stats(){
             if(Time.unscaledTime>=statsAt||perf==null){
                 statsAt=Time.unscaledTime+.45f;
+                var t=game.Timing;
+                if(t.Running)results="20 sn test   /   "+Duration(FrameSample.Duration-t.Elapsed)+" kaldı     •     F8  İptal";
+                else if(t.Complete)results=$"{t.AverageFps:F1} FPS    /    P50 {t.Median:F1} ms    /    P99 {t.P99:F1} ms    /    33 ms üzeri {t.OverBudget}    /    F8  Kapat";
+                else results="F8    /    20 saniyelik sürüş testi";
                 perf=game.Fps.ToString("0")+" FPS     /     EN UZUN "+game.Milliseconds.ToString("0.0",tr)+" ms     /     "+game.Harbour.Draws+" ÇİZİM     /     "+(save.low?"AKICI":"DETAYLI");
             }
+            Fill(middle-294,116,588,33,Navy,.96f);
+            Center(middle-294,116,588,33,results,14,game.Timing.Complete?Amber:Sub);
+            if(game.Timing.Running)Bar(middle-294,149,588,4,game.Timing.Elapsed/FrameSample.Duration);
             Fill(middle-291,H-36,582,31,Navy,.96f);
             Center(middle-291,H-36,582,31,perf,14,Aqua);
         }

@@ -63,6 +63,8 @@ namespace Kiyi
             if(distance<5.2f&&Speed<4)v=0;
             c.Angle=Wrap(c.Angle+Bound(da,-dt*3.8f,dt*3.8f));
             c.Velocity=c.Forward*v;
+            c.WheelAngle=Wrap(c.WheelAngle+v*dt/.362f);
+            c.Steering=Approach(c.Steering,Bound(da*2,-1,1),dt*5);
             if(Handling.MoveBody(c,dt)>.5f)c.Retry=0;
             foreach(var other in Cops)if(other!=c&&(other.Pos-c.Pos).Sq<9){
                 c.Pos=Slide(c.Pos,(c.Pos-other.Pos).Unit*(dt*3),1.1f);
@@ -132,6 +134,8 @@ namespace Kiyi
             float speed=Approach(c.Speed,cruise,dt*(cruise==0?24:5));
             c.Angle=Wrap(c.Angle+Bound(da,-dt*3.7f,dt*3.7f));
             c.Velocity=c.Forward*speed;
+            c.WheelAngle=Wrap(c.WheelAngle+speed*dt/.353f);
+            c.Steering=Approach(c.Steering,Bound(da*2,-1,1),dt*5);
             var next=c.Pos+c.Velocity*dt;
             if(Wall(next,1)) {
                 c.Pos=a.P+lane.Right*3.5f;c.Angle=lane.Heading;

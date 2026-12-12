@@ -19,11 +19,12 @@ namespace Kiyi
         readonly Light sun;
         readonly Material sky,previousSky;
         readonly int harbour=Shader.PropertyToID("_Harbour"),horizon=Shader.PropertyToID("_Horizon"),sunDir=Shader.PropertyToID("_KiyiSun");
-        Mesh sea,border,airport,docks,road,roadLink,cart;
+        Mesh sea,border,airport,docks,road,roadLink,cart,stage;
         Mesh wheel,rim,prop,contact,brake,charge,shot,enemy,turn,ring,wake,trail,plume;
         RenderParams near,far;
         Vector3 eye;
-        bool low;
+        bool low,inStudio;
+        float nextLighting;
         public int Draws {get;private set;}
         public int MeshCount=>kit.Count;
         public int Vertices=>kit.Vertices;
@@ -50,7 +51,7 @@ namespace Kiyi
             RenderSettings.ambientMode=AmbientMode.Flat;
         }
         public void Configure(bool cheap){
-            low=cheap;
+            low=cheap;nextLighting=0;
             QualitySettings.vSyncCount=0;
             Application.targetFrameRate=cheap?60:120;
             QualitySettings.shadows=cheap?ShadowQuality.Disable:ShadowQuality.All;
@@ -105,6 +106,7 @@ namespace Kiyi
             trail=kit.Cache("Lastik",()=>{var g=new Geometry();g.Floor(0,0,0,.179f,1,0x303040,S.Shade);return g;});
             plume=kit.Cache("İvme",()=>{var g=new Geometry();g.Strut(V(0,0,0),V(0,0,-.626f),.068f,.008f,0x6acaff,7,S.Lamp);return g;});
             for(int i=0;i<signs.Length;i++)signs[i]=kit.Cache("İşaret"+i,()=>Sign(i));
+            stage=kit.Cache("Podyum",Stage);
             Progress=1;
         }
         const int White=0xefffff;
@@ -134,6 +136,9 @@ namespace Kiyi
             float n=s.Night,w=s.Wet;
             float angle=s.Save.clock*.006544985f;
             float dusk=1-Mathf.Abs(n*2-1);
+            Shader.SetGlobalVector(harbour,new Vector4(n,w,t,low?.02f:1));
+            if(Time.unscaledTime<nextLighting)return;
+            nextLighting=Time.unscaledTime+.099f;
             var fog=Color.Lerp(DayFog,NightFog,n);
             fog=Color.Lerp(fog,new Color(.96f,.498f,.309f),dusk*.66f);
             fog=Color.Lerp(fog,new Color(.51f,.607f,.68f)*(1-.61f*n),w*.56f);
@@ -147,7 +152,6 @@ namespace Kiyi
             sun.color=Color.Lerp(new Color(1,.912f,.791f),new Color(.53f,.686f,1),n);
             sun.intensity=(.715f-.416f*n)*(1-w*.436f);
             RenderSettings.ambientLight=fog*.754f;
-            Shader.SetGlobalVector(harbour,new Vector4(n,w,t,low?.02f:1));
             Shader.SetGlobalVector(sunDir,dir);
             Shader.SetGlobalColor(horizon,fog);
         }
@@ -336,8 +340,11 @@ namespace Kiyi
             for(int i=0;i<64;i++)if(until[i]>s.Time)Draw(trail,rubber[i],false);
         }
         public void Render(Session s,float extra,float time,bool title){
-            camera.clearFlags=sky!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
-            RenderSettings.fog=true;Draws=0;eye=camera.transform.position;
+            if(inStudio){
+                camera.clearFlags=sky!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
+                RenderSettings.fog=true;nextLighting=0;inStudio=false;
+            }
+            Draws=0;eye=camera.transform.position;
             Atmosphere(s,time);
             GeometryUtility.CalculateFrustumPlanes(camera,planes);
             Cityscape();
@@ -351,7 +358,7 @@ namespace Kiyi
             if(!title){Navigation(s);TireMarks(s);}
         }
         public void Showroom(Session s,int index,int paint,float angle,float guiScale){
-            Draws=0;Atmosphere(s,Time.unscaledTime);
+            Draws=0;inStudio=true;
             var direction=Quaternion.Euler(13,0,0);
             float depth=8.87f,span=6.65f*Screen.height/(guiScale*810);
             var spec=Spec.All[index];
@@ -367,7 +374,6 @@ namespace Kiyi
             sun.transform.rotation=Quaternion.Euler(39,-31,0);
             var model=(Model)index;
             var body=At(Vector3.zero,Quaternion.Euler(0,angle,0));
-            var stage=kit.Cache("Podyum",Stage);
             Place(stage,Vector3.zero,false);
             Draw(contact,body*Matrix4x4.Scale(V(spec.Width*1.051f,1,spec.Length*.99f)),false);
             Draw(Body(model,paint),body);
