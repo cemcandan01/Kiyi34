@@ -183,7 +183,7 @@ class Run
         Check(!resumed.Respray(99)&&!resumed.Respray(4),"Reject paint");
     }
     public static void Main(){
-        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();
+        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();Pilot.Replay();
         Console.WriteLine("PASS "+checks+" checks");
     }
 }
