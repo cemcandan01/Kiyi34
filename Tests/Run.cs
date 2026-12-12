@@ -182,6 +182,42 @@ class Run
         Check(resumed.Respray(4)&&resumed.Save.money==650&&v.Color==Spec.Colors[4],"Paint");
         Check(!resumed.Respray(99)&&!resumed.Respray(4),"Reject paint");
     }
+    static void RacesAndSaves(){
+        foreach(var job in new[]{Job.Sprint,Job.Circuit}){
+            var s=Start();
+            Check(!s.Accept(job),"Race on foot");
+            s.Enter(s.Scooter);Check(s.Accept(job),"Race from scooter");
+            var id=s.RaceId;
+            int balance=s.Save.money;
+            foreach(var point in Races[id]){
+                At(s,point);s.Step(default,Handling.Dt);
+            }
+            Check(s.Save.records[id]>0&&s.Task==Job.None,"Finish "+job);
+            Check(s.Save.money==balance+(id==0?6400:18500),"Race prize");
+            Check(s.Accept(job),"Repeat race");
+            At(s,s.Gate);s.Step(default,Handling.Dt);s.Time+=s.Limit+2;s.Step(default,Handling.Dt);
+            Check(s.Task==Job.None&&s.Save.money==balance+(id==0?6400:18500),"Timeout cannot pay");
+        }
+        var profile=new Profile();Check(profile.Valid(),"Empty profile");
+        profile.cars[1].health=float.NaN;Check(!profile.Valid(),"Invalid health");
+        profile.cars[1].health=0;profile.selected=1;Check(!profile.Valid(),"Unowned selection");
+        profile.selected=-1;profile.stamps=256;Check(!profile.Valid(),"Invalid shelf bits");
+        profile.stamps=0;profile.chapter=8;Check(!profile.Valid(),"Invalid chapter");
+        var a=Start();a.Enter(a.Scooter);a.Show(Panel.Pause);
+        var pos=a.Pos;
+        Sim(a,1,new Controls{Gas=1,Boost=true});
+        Check((pos-a.Pos).Sq==0&&a.Time==0,"Pause freezes movement");
+        a.Resume();a.Enter(null);a.Player.Pos=Sites[3].P;a.Use();
+        Check(a.Page==Panel.Heist,"Open rhythm");
+        a.Beat();a.Beat();a.Beat();
+        Check(a.Page==Panel.Playing&&a.Bag<0&&a.Heat>0,"Missed rhythm cannot issue a bag");
+        var b=Start();b.Ride=b.Scooter;
+        Check(!b.Accept(Job.Taxi),"Loan bike cannot taxi");
+        b.Enter(null);b.Player.Pos=b.Walkers[0].Pos;b.Use();
+        Check(b.Accept(Job.Favor)&&b.Loaded,"Neighbour favor");
+        At(b,b.Drop);b.Use();Check(b.Save.errands==1,"Favor paid");
+        Check(!b.Accept(Job.Favor),"No repeat reward");
+    }
     static void Performance(){
         var frames=new FrameSample();frames.Start();frames.Add(float.NaN);frames.Add(0);
         for(int i=0;i<2400;i++)frames.Add(i%50==0?.04f:.01f);
@@ -191,7 +227,7 @@ class Run
         frames.Clear();Check(!frames.Running&&!frames.Complete,"Reset sample");
     }
     public static void Main(){
-        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();Performance();Pilot.Replay();
+        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();RacesAndSaves();Performance();Pilot.Replay();
         Console.WriteLine("PASS "+checks+" checks");
     }
 }

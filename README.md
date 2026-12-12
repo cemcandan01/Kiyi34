@@ -62,6 +62,8 @@ Windows’ta `%USERPROFILE%\AppData\LocalLow\Kiyi34\Kiyi34\ufuk-v1.json` kullan�
 
 ## Performans ve test
 
+[Son test sonuçları ve doğrulama kapsamı](Docs/Testler.md)
+
 **Ayarlar → Akıcı** gölgeleri ve MSAA’yı kapatır, ayrıntı ve görüş mesafesini azaltır, kare hızını 60 ile sınırlar. **Detaylı** profilin sınırı 120’dir. Bunlar hedef sınırlar. Gerçek FPS donanıma, çözünürlüğe ve sahneye bağlıdır.
 
 Aynı rotayı iki profilde de F8 ile sür. Duraklatma ölçüme dahil olmaz. P50 ortanca kare süresidir. P99, karelerin %99’unun altında kaldığı süreyi gösterir. 33,33 ms üzerindeki karelerin sayısı, kısa takılmaları karşılaştırmaya yarar. F8 ile sonucu kapatıp yeni ölçüm başlatabilirsin.
