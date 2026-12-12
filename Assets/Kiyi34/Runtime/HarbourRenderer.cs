@@ -327,7 +327,8 @@ namespace Kiyi
             for(int i=0;i<64;i++)if(until[i]>s.Time)Draw(trail,rubber[i],false);
         }
         public void Render(Session s,float extra,float time,bool title){
-            Draws=0;eye=camera.transform.position;
+            camera.clearFlags=sky!=null?CameraClearFlags.Skybox:CameraClearFlags.SolidColor;
+            RenderSettings.fog=true;Draws=0;eye=camera.transform.position;
             Atmosphere(s,time);
             GeometryUtility.CalculateFrustumPlanes(camera,planes);
             Cityscape();
@@ -339,6 +340,40 @@ namespace Kiyi
             }
             foreach(var pulse in s.Shots)Draw(pulse.Friendly?shot:enemy,At(World(pulse.Pos,pulse.Y),Quaternion.Euler(0,pulse.Direction.Heading*Rad,0)),false);
             if(!title){Navigation(s);TireMarks(s);}
+        }
+        public void Showroom(Session s,int index,int paint,float angle,float guiScale){
+            Draws=0;Atmosphere(s,Time.unscaledTime);
+            var direction=Quaternion.Euler(13,0,0);
+            float depth=8.87f,span=6.65f*Screen.height/(guiScale*810);
+            var spec=Spec.All[index];
+            var focus=V(-1.69f,spec.Height*.5f-.63f,0);
+            camera.transform.SetPositionAndRotation(focus-direction*Vector3.forward*depth,direction);
+            camera.fieldOfView=2*Mathf.Atan2(span*.5f,depth)*Mathf.Rad2Deg;
+            camera.clearFlags=CameraClearFlags.SolidColor;
+            camera.backgroundColor=new Color(.071f,.127f,.176f);
+            RenderSettings.fog=false;
+            Shader.SetGlobalVector(harbour,new Vector4(.03f,0,Time.unscaledTime,1));
+            Shader.SetGlobalColor(horizon,DayFog);
+            sun.intensity=.915f;sun.color=new Color(1,.924f,.861f);
+            sun.transform.rotation=Quaternion.Euler(39,-31,0);
+            var model=(Model)index;
+            var body=At(Vector3.zero,Quaternion.Euler(0,angle,0));
+            var stage=kit.Cache("Podyum",Stage);
+            Place(stage,Vector3.zero,false);
+            Draw(contact,body*Matrix4x4.Scale(V(spec.Width*1.051f,1,spec.Length*.99f)),false);
+            Draw(Body(model,paint),body);
+            for(int k=0;k<4;k++){
+                Draw(wheel,body*Matrix4x4.TRS(Coachwork.Axle(model,k),Quaternion.identity,Vector3.one*Coachwork.Radius(model)));
+            }
+        }
+        static Geometry Stage(){
+            var g=new Geometry();
+            g.Tube(0,-.28f,0,3.283f,.148f,Ink,64);
+            g.Tube(0,-.133f,0,3.286f,.044f,Mint,64,-1,S.Lamp);
+            g.Tube(0,-.089f,0,3.286f,.079f,0x394354,64);
+            g.Floor(0,-.286f,0,40,34,0x162536);
+            for(int j=-4;j<=4;j++)g.Box(j*2.67f,-.26f,7,.065f,8,.064f,j%2==0?0x3c6768:0x344356,S.Lamp);
+            return g;
         }
         public void Dispose(){
             kit.Dispose();RenderSettings.skybox=previousSky;
