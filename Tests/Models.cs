@@ -18,7 +18,7 @@ class Models
     }
     public static void Main(){
         for(int i=0;i<23;i++)for(int j=0;j<3;j++)Verify("Block "+i+" LOD "+j,Quarter.Build(i,j));
-        for(int i=0;i<7;i++)for(int j=0;j<(i==0?4:3);j++)Verify("Person "+i,People.Make(i,(People.Part)j));
+        for(int i=0;i<7;i++)for(int j=0;j<9;j++)Verify("Person "+i,People.Make(i,(People.Part)j));
         for(int i=0;i<13;i++){
             Model model=(Model)i;
             Verify(model.ToString(),Coachwork.Body(model,Spec.All[i].Paint));

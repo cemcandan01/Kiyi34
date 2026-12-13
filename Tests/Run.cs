@@ -94,6 +94,11 @@ class Run
         var s=Start();
         for(int i=0;i<7;i++){
             s.Unmark();s.Enter(null);s.RefreshTarget();
+            if(s.Pending!=null){
+                At(s,s.Pending.P);s.Use();Check(s.Page==Panel.Lead,"Lead "+i);
+                if(i==3)Check(!s.ResolveLead(true)&&s.Pending!=null,"Wrong locker");
+                Check(s.ResolveLead()&&s.Pending==null,"Unlock "+i);
+            }
             if(s.Current.Shop<0){
                 At(s,s.Target.Value);s.ToggleRide();
                 Check(s.Ride!=null&&(int)s.Ride.Model==s.Current.Car,"Chapter vehicle "+i);
@@ -108,6 +113,10 @@ class Run
             int k=0;foreach(var c in s.Cops)c.Pos=new Point(-900,1500-100*k++);
             Sim(s,8.6f);
             Check(s.Heat==0,"Escape "+i);
+            if(i==6){
+                At(s,Sites[0].P);Sim(s,.05f);Check(s.Save.chapter==6&&s.NeedPassenger,"Wait for brother");
+                At(s,Session.Leads[6].P);s.Use();Check(s.Passenger,"Brother joined");
+            }
             At(s,Sites[s.Buyer].P);Sim(s,.05f);
             Check(s.Page==Panel.Report&&s.Save.chapter==i+1,"Chapter "+i);
             s.Resume();

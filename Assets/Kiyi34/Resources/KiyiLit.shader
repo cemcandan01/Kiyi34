@@ -17,6 +17,8 @@ Shader "Kiyi/Harbour"
    #include "AutoLight.cginc"
    float4 _Harbour; // night, wet, simulation time, detail
    float4 _Horizon;
+   float4 _Headlights; // emitter xz, forward xz
+   float4 _Beam; // height, pitch, length, strength
    struct app {
     float4 vertex : POSITION;
     float3 normal : NORMAL;
@@ -63,28 +65,34 @@ Shader "Kiyi/Harbour"
     float shadow=SHADOW_ATTENUATION(i);
     float gloss=0;
     float3 lit=0;
+    float footprint=max(length(ddx(p)),length(ddy(p)));
     if(surface==6){
      float2 a=p+float2(t*.8,t*.39);
      float band=sin(dot(a,float2(.64,3.6))+sin(a.x*2.6));
      float wave=sin(p.y*6.32-t*3.6+sin(a.x*1.9))+band;
-     n=normalize(float3(sin(a.y*2.3+a.x)*.095,1,wave*.11));
+     float ripple=1-smoothstep(.14,.88,footprint);
+     wave*=ripple;
+     float swell=sin(p.y*.72+sin(p.x*.42)+t);
+     n=normalize(float3(sin(a.y*2.3+a.x)*.095*ripple,1,wave*.11+swell*.036));
      base=lerp(base,float3(.16,.71,.70),saturate(wave*.15+.32));
      gloss=.68;
      lit+=pow(saturate((wave-1.65)*3),3)*.22*(1-night)*saturate(1-dist*.006);
     }
     if(surface==5 || surface==7) {
      float detail=saturate(1-dist/65)*_Harbour.w;
+     float grainFade=1-smoothstep(.008,.053,footprint);
      float grain=hash(floor(p*36))-.5;
-     base+=grain*.065*detail;
+     base+=grain*.045*detail*grainFade;
      if(surface==7) {
       float2 uv=frac(p*float2(1.5,2));
       float2 seam=min(uv,1-uv);
-      base*=1-.25*detail*(1-smoothstep(.008,.026,min(seam.x,seam.y)));
+      float blur=min(.23,footprint*1.35);
+      base*=1-.21*detail*(1-smoothstep(.015,.18,footprint))*(1-smoothstep(.002,.028+blur,min(seam.x,seam.y)));
      } else {
       float patches=saturate(.52+.32*sin(p.y*.87+sin(p.x))+.18*sin(p.x*1.75+p.y*.1));
       gloss=wet*(.23+patches*.62);
       base*=1-.31*wet;
-      n=normalize(n+float3(.03*grain,0,.025*sin(p.x*5+p.y*2))*wet);
+      n=normalize(n+float3(.03*grain*grainFade,0,.025*sin(p.x*5+p.y*2))*wet);
      }
     }
     float fresnel=pow(1-saturate(dot(n,v)),3);
@@ -109,6 +117,17 @@ Shader "Kiyi/Harbour"
     if(gloss>.01) {
      float shine=pow(saturate(dot(refl,l)),surface==6?85:52);
      c=lerp(c,sky,gloss*(.23+.69*fresnel))+gloss*shine*shadow*_LightColor0.rgb*1.8;
+    }
+    if(_Beam.w>.001 && (surface==5||surface==7||surface==0)){
+     float2 rel=p-_Headlights.xy;
+     float forward=dot(rel,_Headlights.zw);
+     float side=abs(dot(rel,float2(-_Headlights.w,_Headlights.z)));
+     float edge=abs(side-.72-.035*forward);
+     float cone=1-smoothstep(.58,1.0,edge/(1.33+.215*max(0,forward)));
+     float fadeIn=smoothstep(-.25,1.9,forward);
+     float atten=1-smoothstep(2,_Beam.z,forward);
+     float vertical=1-smoothstep(.8,2.35,abs(i.world.y-_Beam.x-forward*_Beam.y));
+     c+=float3(.96,.86,.65)*_Beam.w*fadeIn*atten*cone*vertical*(.28+base*.57+wet*.04);
     }
     if(surface==8) c=base*(.92-night*.53);
     UNITY_APPLY_FOG(i.fogCoord,c);

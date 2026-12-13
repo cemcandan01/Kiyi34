@@ -68,6 +68,33 @@ namespace Kiyi
             cam.transform.SetPositionAndRotation(p,Quaternion.Euler(4.58f,15.47f+Mathf.Sin(t*.113f)*1.14f,0));
             cam.fieldOfView=55.44f;snap=true;
         }
+        public void Sequence(Session s,float seconds){
+            snap=true;
+            Vector3 eye,look;float fov=48;
+            if(s.Page==Panel.Lead&&s.Pending!=null){
+                var pos=s.Pending.P;
+                var pair=pos-s.Pos;var centre=s.Pos+pair*.5f;
+                var side=pair.Sq<.2f?new Point(0,1):pair.Unit.Right;
+                var candidate=centre+side*4.2f;
+                if(!Clear(centre,candidate,.48f))candidate=centre-side*4.2f;
+                if(!Clear(centre,candidate,.48f))candidate=centre-pair.Unit*2.7f;
+                if(!Clear(centre,candidate,.48f))candidate=centre+new Point(0,-1);
+                eye=World(candidate,Height(centre)+1.87f);
+                look=World(centre,Height(centre)+.786f);
+                fov=56;
+            }else if(seconds<5){
+                eye=V(18+seconds*.87f,10.7f-seconds*.77f,-98+seconds*1.79f);
+                look=V(48,5,12);
+            }else if(seconds<10){
+                eye=V(-43-(seconds-5)*1.62f,3.52f-(seconds-5)*.21f,-7.55f);
+                look=V(-50,3.65f,12);
+            }else{
+                var target=s.Target??new Point(6.7f,95);
+                eye=World(target+new Point(-5.62f+.45f*(seconds-10),-6.41f),1.68f);
+                look=World(target,.985f);
+            }
+            cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(look-eye));cam.fieldOfView=fov;
+        }
         public void Drive(Session s,float dt,float extra){
             var ride=s.Ride;
             bool plane=ride==s.Aircraft,ship=ride==s.Ship,boat=ride!=null&&ride.Model==Model.Launch;
@@ -97,8 +124,24 @@ namespace Kiyi
                     limit=Mathf.Max(.29f,d-.31f);break;
                 }
             }
+            // Preserve a readable view at a wall. Raise the camera along a clear line
+            // above the roof rather than placing the near plane inside the cabin.
+            float clearance=ride==null?.94f:ride.Bike?1.62f:2.87f;
+            if(!plane&&!ship&&!boat&&limit<clearance){
+                for(float up=Mathf.Max(32,tilt+10);up<=87;up+=9){
+                    var alt=Quaternion.Euler(up,yaw,0);
+                    var ray=alt*Vector3.back;
+                    float d=0;
+                    for(;d<desired;d+=.19f)if(Blocked(aim+ray*d,false))break;
+                    float free=Mathf.Min(desired,d-.25f);
+                    if(free<=limit)continue;
+                    dir=ray;rot=alt;limit=free;
+                    if(free>=clearance+.6f)break;
+                }
+            }
             if(snap||limit<distance)distance=limit;
             else distance=Mathf.Lerp(distance,limit,1-Mathf.Exp(-dt*8));
+            if(!plane&&!boat&&!ship&&limit>=clearance)distance=Mathf.Max(clearance,distance);
             var pos=aim+dir*distance;
             var fp=new Point(pos.x,pos.z);
             float ground=boat||ship?-.881f:plane?0:Height(fp);

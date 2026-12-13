@@ -12,6 +12,7 @@ namespace Kiyi
         public ChaseCamera Orbit {get;private set;}
         public HarbourRenderer Harbour {get;private set;}
         public bool Started {get;private set;}
+        public float IntroSeconds {get;private set;}
         public bool Ready {get;private set;}
         public bool Stats {get;private set;}
         public bool Muted {get;private set;}
@@ -61,11 +62,16 @@ namespace Kiyi
         }
         public void Begin(bool reset){
             timing.Clear();if(reset)State=new Session();
-            Started=true;Harbour.Configure(Profile.low);
+            IntroSeconds=0;Started=true;Harbour.Configure(Profile.low);
             Orbit.Reset(State);nextSave=State.Time+32;
             if(!Store.HasProfile||reset)State.Show(Panel.Intro);
             else {State.Resume();State.Notify(Store.Recovered?"Yedek kayıt geri yüklendi":"Sahile döndün");}
             State.Checkpoint();
+        }
+        public void FinishIntro(){
+            if(State.Page!=Panel.Intro)return;
+            State.Resume();Orbit.Reset(State);
+            State.Notify("WASD   Yürü      F   Bin      J   İşler      H   Kontroller",7);
         }
         public void Quality(){
             timing.Clear();Profile.low=!Profile.low;
@@ -99,6 +105,17 @@ namespace Kiyi
             var s=State;
             if(s.Page!=Panel.Playing){
                 if(Orbit.Locked)Orbit.Unlock();
+                if(s.Page==Panel.Intro){
+                    IntroSeconds+=dt;
+                    if(Down(KeyCode.Return)||Down(KeyCode.Escape)||Down(KeyCode.Space)||IntroSeconds>=15)FinishIntro();
+                    return;
+                }
+                if(s.Page==Panel.Lead){
+                    if(Down(KeyCode.Escape))s.Resume();
+                    else if(Down(KeyCode.Alpha1)||Down(KeyCode.Return))ui.Choose(false);
+                    else if(Down(KeyCode.Alpha2))ui.Choose(true);
+                    return;
+                }
                 if(s.Page==Panel.Heist){
                     s.Rhythm(dt);
                     if(Down(KeyCode.Space))s.Beat();
@@ -166,6 +183,10 @@ namespace Kiyi
             if(!Ready)return;
             float extra=State.Page==Panel.Playing?accumulator:0;
             if(ui.Gallery){ui.Showcase();return;}
+            if(State.Page==Panel.Intro||State.Page==Panel.Lead){
+                Orbit.Sequence(State,IntroSeconds);
+                Harbour.Render(State,0,State.Page==Panel.Intro?IntroSeconds:State.Time,true);return;
+            }
             if(Front)Orbit.Title(Time.unscaledTime);
             else Orbit.Drive(State,Mathf.Min(.1f,Time.unscaledDeltaTime),extra);
             Harbour.Render(State,extra,Front?Time.unscaledTime:State.Time,Front);

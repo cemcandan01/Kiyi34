@@ -33,6 +33,7 @@ namespace Kiyi
             var s=Spec.All[(int)m];var f=Profiles[(int)m];
             return V(side*(s.Width*.5f-.082f),f.Wheel,(i<2?-1:1)*s.Length*.5f*f.Track);
         }
+        public static float BrakeY(Model m)=>Profiles[(int)m].Tail-.164f;
         public static float Radius(Model m)=>m==Model.Courier?.287f:Profiles[(int)m].Wheel;
         public static Geometry Wheel(bool slim=false,bool simple=false){
             var g=new Geometry();int sides=simple?8:slim?16:20;

@@ -6,7 +6,7 @@ namespace Kiyi
 {
     public static class People
     {
-        public enum Part { Upper,Arm,Leg,Rider }
+        public enum Part { Upper,Arm,Leg,Rider,Thigh,Shin,Shoe,Sleeve,Forearm }
         static readonly int[] Coats={0x154552,0xb75139,0xc38c3f,0x407d76,0x88546e,0x263755,0x41294c};
         static readonly int[] Faces={0xce8a64,0xbb7351,0xeead82,0xa66747,0xd5936c,0xcd8258,0xaf7653};
         static readonly int[] Hair={0x2c2123,0x3d2522,0x794632,0x2c2523,0x2b2332,0x251a1d,0x251b1b};
@@ -60,6 +60,11 @@ namespace Kiyi
                 g.Tube(0,1.373f,-.08f,.186f,.113f,0x13303b,8,.146f);
                 g.Panel(0,1.113f,-.231f,.269f,.205f,0x173443);
                 Letters.Word(g,"34",0,1.145f,-.235f,.139f,Orange);
+                for(int k=-1;k<=1;k+=2){
+                    g.Strut(V(k*.201f,1.36f,-.114f),V(k*.142f,1.043f,-.159f),.012f,.008f,0x235c63,5);
+                    g.Box(.134f*k,1.251f,-.199f,.045f,.051f,.054f,0x163343);
+                }
+                g.Box(0,1.07f,-.174f,.326f,.248f,.076f,0x173443);
                 g.Panel(0,1.063f,-.218f,.247f,.019f,Mint);
                 g.Box(.104f,1.307f,.187f,.087f,.047f,.028f,Orange);
             }else if(skin==5){
@@ -86,6 +91,30 @@ namespace Kiyi
                 g.Box(0,-.826f,.048f,.159f,.106f,.265f,Ink,S.Rubber,true);
                 g.Box(0,-.859f,.048f,.167f,.036f,.278f,White,S.Rubber,true);
                 g.Box(0,-.786f,.161f,.155f,.038f,.074f,skin==0?Orange:Steel);
+                break;
+            case Part.Thigh:
+                g.Strut(V(0,.032f,0),V(0,-.407f,0),.111f,.086f,pants,9);
+                g.Strut(V(0,-.331f,0),V(0,-.404f,0),.09f,.08f,Tone(pants,1.14f),8);
+                break;
+            case Part.Shin:
+                g.Strut(V(0,.039f,0),V(0,-.392f,0),.088f,.063f,Tone(pants,.88f),8);
+                g.Strut(V(0,-.311f,0),V(0,-.352f,0),.069f,.068f,Ink,8);
+                break;
+            case Part.Shoe:
+                g.Box(0,.028f,.043f,.162f,.092f,.258f,Ink,S.Rubber,true);
+                g.Box(0,.02f,.179f,.146f,.071f,.094f,Tone(Ink,1.25f),S.Rubber,true);
+                g.Box(0,0,.062f,.166f,.03f,.33f,White,S.Rubber,true);
+                g.Box(0,.08f,-.067f,.15f,.049f,.045f,skin==0?Orange:Steel);
+                for(int j=0;j<3;j++)g.Box(0,.119f,.043f+.036f*j,.098f,.009f,.017f,White);
+                break;
+            case Part.Sleeve:
+                g.Strut(V(0,.049f,0),V(0,-.26f,0),.098f,.074f,coat,8);
+                g.Strut(V(0,-.19f,0),V(0,-.216f,0),.085f,.084f,skin==0?0xe65b33:Tone(coat,.8f),8);
+                break;
+            case Part.Forearm:
+                g.Strut(V(0,.034f,0),V(0,-.241f,0),.076f,.06f,coat,8);
+                g.Strut(V(0,-.195f,0),V(0,-.25f,0),.068f,.064f,Ink,7);
+                g.Strut(V(0,-.24f,0),V(0,-.361f,0),.062f,.049f,Faces[skin],7);
                 break;
             case Part.Rider:
                 Torso(g,skin,true);

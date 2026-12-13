@@ -135,6 +135,8 @@ namespace Kiyi
             }else{
                 switch(s.Page){
                     case Panel.Playing:Hud();break;
+                    case Panel.Intro:Opening();break;
+                    case Panel.Lead:Meeting();break;
                     case Panel.Title:Title();break;
                     case Panel.Map:Map();break;
                     case Panel.Pause:Pause();break;
@@ -172,7 +174,7 @@ namespace Kiyi
         void Title(){
             if(draw){GUI.color=C(Navy,.973f);GUI.DrawTexture(new Rect(0,-H,W*.808f,H*3),fade);}
             float x=W*.079f;
-            Label(x+7,80,474,32,"34    /    BOĞAZ HATTI                                    0.4",15,Aqua,true);
+            Label(x+7,80,474,32,"34    /    BOĞAZ HATTI                                    0.5",15,Aqua,true);
             Logo(x,137);
             string desc=game.Store.HasProfile?"Bölüm "+Mathf.Min(7,save.chapter+1)+"   /   Sv. "+save.Level+"   /   "+Money(save.money):
                 "Bir kayıp kardeş, bir sarı taksi ve iki yaka.";
@@ -230,7 +232,7 @@ namespace Kiyi
             var ch=s.Current;
             string title=report?s.Headline:intro?"Bir ses kaydı":ch?.Title??"Eve döndün";
             Box(report?"SONUÇ":intro?"ÇIRAĞAN     /     DERYA’DAN MESAJ":"HİKÂYE     /     "+Mathf.Min(7,save.chapter+1)+" / 7",title,762,487,false);
-            string body=report?s.Report:intro?"Efe dün gece dükkâna uğradı. Sabahtan beri ulaşamıyorum. Sarı taksi sahilde, motor da Paketçi’nin önünde. İster önce biraz çalışıp arabanı al, ister Efe’nin izini sür. Ben Derya Oto’dayım.":ch?.Brief??"Efe geri döndü. Kuzgun X artık garajında. Üç parkurun rekoru ve diğer araçlar seni bekliyor.";
+            string body=report?s.Report:intro?"Efe dün gece dükkâna uğradı. Sabahtan beri ulaşamıyorum. Sarı taksi sahilde, motor da Paketçi’nin önünde. İster önce biraz çalışıp arabanı al, ister Efe’nin izini sür. Ben Derya Oto’dayım.":s.Briefing;
             Label(left+30,top+126,700,173,body,21,White,false,TextAnchor.UpperLeft,true);
             Label(left+30,top+288,700,62,intro?"WASD ile yürü. F ile motoru al, J ile iş seç. Tab haritayı açar.":s.Objective,18,Aqua,true,TextAnchor.MiddleLeft,true);
             if(Tap(left+28,top+381,339,61,intro?"Sahile çık":"Devam et","ENTER",Coral)){s.Resume();if(intro)s.Speak("J  •  Kurye işi seç      /      Sarı işaret  •  Efe’nin taksisi",9);}

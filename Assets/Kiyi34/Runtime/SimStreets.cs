@@ -89,13 +89,13 @@ namespace Kiyi
                 ResetPolice();RefreshTarget();Sfx(2);
                 if(Purse>0){Pay(Purse,25,"Çanta");Purse=0;}
                 else Notify("Takip bitti");
-                if(Buyer>=0)Speak("Derya  /  "+Sites[Buyer].Name+" seni bekliyor. Kepenkten yavaşça gir.");
+                if(Buyer>=0)Speak(DeliveryNote);
             }
         }
         public void Respawn(bool hospital){
             ResetPolice();Abandon();Shots.Clear();
             int penalty=Min(Save.money,hospital?750:1500);
-            Save.money-=penalty;Save.cleanStreak=0;Purse=0;Bag=Buyer=-1;
+            Save.money-=penalty;Save.cleanStreak=0;Purse=0;Bag=Buyer=-1;Passenger=false;UrgentEnd=0;
             if(Stash!=null){Stash.Stolen=false;Stash.Pos=Vacancy();Stash.Health=100;Stash.Stop();Stash=null;}
             if(Ride!=null&&Ride.Special)RecoverSpecial();
             if(Ride!=null){Ride.Stop();Ride.Health=Max(60,Ride.Health);}

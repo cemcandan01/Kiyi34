@@ -5,7 +5,7 @@ using static Kiyi.City;
 
 namespace Kiyi
 {
-    public enum Panel { Playing, Title, Pause, Phone, Intro, Story, Map, Shop, Tuner, Talk, Heist, Crossing, Report, Help, Reset, Journal, Settings, Paint, Shelf }
+    public enum Panel { Playing, Title, Pause, Phone, Intro, Story, Map, Shop, Tuner, Talk, Heist, Crossing, Report, Help, Reset, Journal, Settings, Paint, Shelf, Lead }
     public enum Job { None, Meals, Cargo, Taxi, Favor, Depot, Sprint, Circuit, Flight }
     public sealed partial class Session
     {
@@ -182,14 +182,20 @@ namespace Kiyi
             var c=Nearby();
             if(c==null){Notify("Park edilmiş araca yaklaş");return;}
             if(c.Special){TakeSpecial(c);return;}
+            if(Pending!=null&&Current.Car==(int)c.Model&&c.Role==Role.Street){Notify("Önce ipucuna git   /   "+Pending.Title);return;}
             if(!CanTake(c)){Notify(c.Info.Name+"   •   Seviye "+c.Info.Tier+" gerekli");return;}
             Enter(c);Sfx(1);
             if(c.Role==Role.Street&&!c.Stolen){
                 Abandon();Marker=null;
                 if(Stash!=null)Stash.Stolen=false;
                 c.Stolen=true;Stash=c;
+                Passenger=false;UrgentEnd=0;
                 if(Bag<0)Buyer=BuyerFor(c);
                 Pursuit(Min(3,c.Info.Tier));Notify("Araç çalındı   •   "+c.Info.Name);
+                if(Save.chapter==4&&StorySale){
+                    UrgentEnd=Time+145;
+                    Speak("Usta   /   Şimşek’i 145 saniyede getirirsen üstüne 5.000 TL veririm.",6);
+                }
             }else if(c==Scooter){
                 if(CourierJob&&!Loaded&&(Pickup-Scooter.Pos).Sq<1)Load();
                 else if(Free)Notify("J  •  Kurye işi seç");
@@ -212,6 +218,7 @@ namespace Kiyi
             if(AtSea){LeaveSpecial();return;}
             if(Speed>3.2f){Notify("Önce yavaşla");return;}
             if(Heat>0){Notify("Önce takibi bitir");return;}
+            if(InteractStory())return;
             if(ServiceNear()){Serve();return;}
             if(Ride==null&&Collect(ClosestMini(3.5f)))return;
             int i=SiteNear(8);
@@ -259,15 +266,18 @@ namespace Kiyi
                 if(motion.Sq>1)motion=motion.Unit;
                 float speed=input.Boost?9:5.7f;
                 Player.Pos=Slide(Player.Pos,motion*(speed*dt),.38f);
-                if(motion.Sq>.01f){Player.Angle=motion.Heading;Player.Walk+=speed*dt*3.65f;}
-                else Player.Walk=0;
+                float moving=motion.Length;
+                Player.Motion=Approach(Player.Motion,moving,dt*8);
+                Player.Dash=Approach(Player.Dash,input.Boost&&moving>.15f?1:0,dt*6);
+                if(moving>.1f)Player.Angle=Wrap(Player.Angle+Wrap(motion.Heading-Player.Angle)*Min(1,dt*19));
+                Player.Walk=Wrap(Player.Walk+dt*(12.6f+Player.Dash*4.72f)*Player.Motion);
                 if(Armed)Player.Angle=input.Heading;
             }
             Traffic(dt);if(Page!=Panel.Playing)return;
             Combat(input,dt);if(Page!=Panel.Playing)return;
             Hunt(dt);if(Page!=Panel.Playing)return;
             DriveJobs(dt);if(Page!=Panel.Playing)return;
-            if(Buyer>=0&&Heat==0&&!AtSea&&Speed<2.4f&&(Bag>=0||Ride==Stash)&&(Pos-Sites[Buyer].P).Sq<20)CompleteSale();
+            if(Buyer>=0&&!NeedPassenger&&Heat==0&&!AtSea&&Speed<2.4f&&(Bag>=0||Ride==Stash)&&(Pos-Sites[Buyer].P).Sq<20)CompleteSale();
             if(Time>=NextRoute)RefreshTarget();
         }
         static Point Slide(Point p,Point d,float radius){

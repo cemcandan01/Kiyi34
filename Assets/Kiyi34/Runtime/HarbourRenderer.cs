@@ -9,10 +9,10 @@ using S=Kiyi.Geometry.Surface;
 namespace Kiyi
 {
     // Immediate submission to one camera. There are no per-car or per-building GameObjects.
-    public sealed class HarbourRenderer : IDisposable
+    public sealed partial class HarbourRenderer : IDisposable
     {
         readonly MeshKit kit=new MeshKit();
-        readonly Mesh[,] blocks=new Mesh[23,3], cars=new Mesh[13,9], people=new Mesh[7,4];
+        readonly Mesh[,] blocks=new Mesh[23,3], cars=new Mesh[13,9], people=new Mesh[7,9];
         readonly Mesh[] lowCars=new Mesh[13], bridges=new Mesh[3], ports=new Mesh[4], signs=new Mesh[6];
         readonly Plane[] planes=new Plane[6];
         readonly Camera camera;
@@ -25,6 +25,19 @@ namespace Kiyi
         Vector3 eye;
         bool low,inStudio;
         float nextLighting;
+        readonly int lights=Shader.PropertyToID("_Headlights"),beam=Shader.PropertyToID("_Beam");
+        void LightRoad(Session s){
+            var v=s.Ride;
+            if(v==null||v.Special||s.Night<.025f){Shader.SetGlobalVector(beam,Vector4.zero);return;}
+            var f=v.Forward;var nose=v.Pos+f*(v.Info.Length*.47f);
+            float reach=v.Bike?16:27;
+            for(float i=1;i<reach;i+=1.5f){
+                if(!Wall(nose+f*i,.15f))continue;
+                reach=i+2;break;
+            }
+            Shader.SetGlobalVector(lights,new Vector4(nose.x,nose.z,f.x,f.z));
+            Shader.SetGlobalVector(beam,new Vector4(Height(nose)+.42f,-Grade(v),reach,s.Night));
+        }
         public int Draws {get;private set;}
         public int MeshCount=>kit.Count;
         public int Vertices=>kit.Vertices;
@@ -87,7 +100,7 @@ namespace Kiyi
             }
             wheel=kit.Cache("Jant",()=>Coachwork.Wheel());rim=kit.Cache("Motor",()=>Coachwork.Wheel(true));
             prop=kit.Cache("Pervane",Coachwork.Propeller);
-            for(int i=0;i<7;i++)for(int j=0;j<(i==0?4:3);j++)
+            for(int i=0;i<7;i++)for(int j=0;j<9;j++)
                 people[i,j]=kit.Cache("İnsan"+i+"/"+j,()=>People.Make(i,(People.Part)j));
             contact=kit.Cache("İz",()=>{var g=new Geometry();g.Ellipse(0,0,0,.57f,.556f,0x252632);return g;});
             brake=kit.Cache("Fren",()=>{var g=new Geometry();g.Panel(0,0,-.02f,.487f,.066f,0xff392a,S.Lamp);return g;});
@@ -216,8 +229,19 @@ namespace Kiyi
             if(c==s.Ride||c.Role==Role.Traffic||c.Role==Role.Police)pos+=World(c.Velocity,0)*extra;
             var heading=Quaternion.Euler(0,c.Angle*Rad,0);
             float grade=Grade(c);
-            var basePose=At(pos,heading*Quaternion.Euler(grade*Rad,0,0));
             bool close=mine||c.Special||c.Bike||d<(low?24*24:44*44);
+            float bank=0;
+            if(close&&!c.Special){
+                var center=new Point(pos.x,pos.z);
+                var f=c.Forward;var side=f.Right;
+                var wheel=Coachwork.Axle(c.Model,0);float x=Mathf.Abs(wheel.x),z=Mathf.Abs(wheel.z);
+                float fl=Height(center+f*z-side*x),fr=Height(center+f*z+side*x);
+                float rl=Height(center-f*z-side*x),rr=Height(center-f*z+side*x);
+                pos.y=(fl+fr+rl+rr)*.25f;
+                grade=-Mathf.Atan2(fl+fr-rl-rr,4*z);
+                bank=Mathf.Atan2(fr+rr-fl-rl,Mathf.Max(.01f,4*x));
+            }
+            var basePose=At(pos,heading*Quaternion.Euler(grade*Rad,0,bank*Rad));
             if(!c.Special){
                 var stretch=V(c.Info.Width*.97f,1,c.Info.Length*.894f);
                 Draw(contact,basePose*Matrix4x4.TRS(V(0,.04f,0),Quaternion.identity,stretch),false);
@@ -226,8 +250,9 @@ namespace Kiyi
                 Draw(lowCars[(int)c.Model],basePose,d<80*80);return;
             }
             if(c.Special&&c!=s.Aircraft)pos.y+=.084f*Mathf.Sin(time*2.019f+c.Pos.z*.08f);
-            if(!c.Special)pos.y+=c.Lift;
-            var rot=heading*Quaternion.Euler((c.Pitch+(mine||c.Special?0:grade))*Rad,0,c.Roll*Rad);
+            if(!c.Special)pos.y+=Mathf.Clamp(c.Lift*.23f,-.032f,.041f);
+            float pitch=c.Special?c.Pitch:grade+(mine?Mathf.Clamp((c.Pitch-grade)*.66f,-.027f,.036f):0);
+            var rot=heading*Quaternion.Euler(pitch*Rad,0,(bank+c.Roll)*Rad);
             var body=At(pos,rot);
             Draw(Body(c.Model,c.Record?.paint??0),body);
             if(c.Special){
@@ -244,30 +269,18 @@ namespace Kiyi
                 bool front=c.Bike?i==1:i>=2;
                 var at=Coachwork.Axle(c.Model,i);
                 var wheelRotation=Quaternion.Euler(0,front?c.Steering*26:0,0)*Quaternion.Euler(c.WheelAngle*Rad,0,0);
-                Draw(c.Bike?rim:wheel,basePose*Matrix4x4.TRS(at,wheelRotation,Vector3.one*radius),false);
+                var hub=World(new Point(pos.x,pos.z),0)+heading*at;
+                hub.y=Height(new Point(hub.x,hub.z))+radius;
+                var axis=heading*Quaternion.Euler(0,0,(bank+(c.Bike?c.Roll:0))*Rad);
+                Draw(c.Bike?rim:wheel,Matrix4x4.TRS(hub,axis*wheelRotation,Vector3.one*radius),false);
             }
-            if(c.Bike&&mine)Draw(people[0,3],body);
-            if(c.Brake&&!c.Bike)Draw(brake,body*Matrix4x4.Translate(V(0,c.Info.Height*.545f,-c.Info.Length*.501f)),false);
+            if(c.Bike&&mine)Draw(people[0,3],body*At(Vector3.zero,Quaternion.Euler(Mathf.Clamp(c.Speed*.13f,-2,5),0,-c.Steering*4)));
+            if(c.Brake&&!c.Bike){
+                var lightY=Coachwork.BrakeY(c.Model);
+                for(int side=-1;side<=1;side+=2)Draw(brake,body*Matrix4x4.Translate(V(side*c.Info.Width*.303f,lightY,-c.Info.Length*.5f-.041f)),false);
+            }
             if(c.Boosting){
                 for(int j=-1;j<=1;j+=2)Draw(plume,body*Matrix4x4.Translate(V(j*c.Info.Width*.294f,.205f,-c.Info.Length*.5f)),false);
-            }
-        }
-        void Human(Person n,bool active,float time){
-            int i=n.Skin;
-            var p=World(n.Pos,Height(n.Pos));
-            float dist=(eye-p).sqrMagnitude;
-            if(!active&&(dist>(low?56*56:93*93)||!Visible(p,2)))return;
-            Draw(contact,Scale(p+V(0,.038f,0),.66f),false);
-            float wave=n.Down||n.Wait>time?0:Mathf.Sin(n.Walk);
-            bool aiming=n.Hostile&&!n.Down;
-            var pose=At(p+V(0,n.Down?.284f:.053f*Mathf.Abs(wave),0),Quaternion.Euler(0,n.Angle*Rad,0)*Quaternion.Euler(n.Down?-90:0,0,0));
-            Draw(people[i,0],pose);
-            for(int j=-1;j<=1;j+=2){
-                float a=j*wave;
-                Draw(people[i,2],pose*At(V(j*.108f,.861f,0),Quaternion.Euler(a*34,0,0)));
-                var arm=pose*At(V(j*.253f,1.34f,0),Quaternion.Euler(aiming?-80:a*-29-6,0,j*5));
-                Draw(people[i,1],arm);
-                if(aiming&&j==1)Draw(charge,arm*Matrix4x4.Translate(V(0,-.72f,.088f)),false);
             }
         }
         void Navigation(Session s){
@@ -345,20 +358,18 @@ namespace Kiyi
                 RenderSettings.fog=true;nextLighting=0;inStudio=false;
             }
             Draws=0;eye=camera.transform.position;
-            Atmosphere(s,time);
+            Atmosphere(s,time);LightRoad(s);
             GeometryUtility.CalculateFrustumPlanes(camera,planes);
             Cityscape();
             foreach(var c in s.Vehicles)Car(s,c,extra,time);
             foreach(var n in s.Walkers)Human(n,false,s.Time);
             foreach(var n in s.Rivals)Human(n,false,s.Time);
-            if(s.Ride==null){
-                s.Player.Hostile=s.Armed;Human(s.Player,true,s.Time);
-            }
+            DrawCast(s);
             foreach(var pulse in s.Shots)Draw(pulse.Friendly?shot:enemy,At(World(pulse.Pos,pulse.Y),Quaternion.Euler(0,pulse.Direction.Heading*Rad,0)),false);
             if(!title){Navigation(s);TireMarks(s);}
         }
         public void Showroom(Session s,int index,int paint,float angle,float guiScale){
-            Draws=0;inStudio=true;
+            Draws=0;inStudio=true;Shader.SetGlobalVector(beam,Vector4.zero);
             var direction=Quaternion.Euler(13,0,0);
             float depth=8.87f,span=6.65f*Screen.height/(guiScale*810);
             var spec=Spec.All[index];

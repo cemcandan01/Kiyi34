@@ -30,6 +30,9 @@ namespace Kiyi
             if(s.Ride==s.Aircraft)return "Shift    Yüksel      Ctrl    Alçal      Boşluk    İniş";
             if(s.AtSea)return "F    İskelede in      R    En yakın iskele";
             if(s.Heat>0)return s.Ride==null?"Shift    Koş      B    Darbe modu      T    Sağlık":"Boşluk    El freni      Shift    Takviye";
+            if(s.PickUpBrother)return s.Speed>3.2f?"Efe için yavaşla":"E    Efe’yi al";
+            if(s.LeadReady)return "E    "+s.Pending.Action;
+            if(s.Pending!=null&&s.Free&&(s.Pos-s.Pending.P).Sq<16)return "F    İn ve işarete yaklaş";
             if(s.ServiceNear())return !s.CorrectRide?"Göreve uygun araca bin":s.Speed>3.2f?"Teslimat için yavaşla":s.Loaded?"E    Teslim et":"E    Teslim al";
             var pick=s.ClosestMini(3.5f);
             if(pick>=0&&s.Ride==null)return "E    1/64 modelini al   /   "+Spec.All[(int)Session.Shelf[pick].Car].Name;
@@ -75,27 +78,16 @@ namespace Kiyi
                 banner=s.RaceStart<0?"İlk kapıyı geç":"Kalan süre";
                 eta=Duration(s.RaceStart<0?s.Limit:s.RaceStart+s.Limit-s.Time);
             }
+            RouteInfo();
             var v=s.Ride;
             if(v!=null){
                 speedName=v.Info.Name;
                 speedUnit=v==s.Aircraft?Mathf.RoundToInt(v.Altitude)+" m":v.Special?"km/sa":v.Speed<-.48f?"R    km/sa":s.Speed<.4f?"N    km/sa":(1+Mathf.Min(5,(int)(s.Speed/10)))+"    km/sa";
             }
         }
-        void Guide(){
-            if(!s.Target.HasValue||s.Ride==s.Ship)return;
-            Point p=s.Target.Value;
-            float ground=s.Task==Job.Flight?s.RingHeight:Height(p)+3.7f;
-            var q=game.View.WorldToViewportPoint(World(p,ground));
-            if(q.z<2||q.x<.024f||q.x>.976f||q.y<.135f||q.y>.88f)return;
-            float x=q.x*W,y=H*.5f+(.5f-q.y)*Screen.height/scale;
-            if(y<146||y>H-127)return;
-            Fill(x-46,y-26,92,26,Navy,.89f);Center(x-46,y-26,92,26,distance,15,Amber);
-            var a=new Vector2(x,y+12);
-            Stroke(new Vector2(x-9,y+3),a,4,Amber);Stroke(new Vector2(x+9,y+3),a,4,Amber);
-        }
         void Hud(){
             if(!draw)return;
-            ReadHud();Guide();
+            ReadHud();Waypoint();
             if(s.Flash>0)Fill(0,0,W,H,Danger,s.Flash*.58f);
             if(s.Wet>.08f&&!save.low){
                 for(int j=0;j<41;j++){
@@ -104,25 +96,7 @@ namespace Kiyi
                     Fill(x,y,1.22f,12,White,s.Wet*.221f);
                 }
             }
-            Fill(26,24,363,89,Navy,.92f);
-            Fill(26,24,5,89,s.Heat>0?Danger:Coral);
-            Label(47,32,315,31,objective,20,White,true);
-            Label(47,65,242,31,subtitle,16,s.Heat>0?Danger:Aqua,true);
-            Right(283,65,86,31,distance,15,Amber);
-            if(s.Heat>0){
-                Bar(26,109,363,4,s.Hidden/s.CoolTime,Aqua);
-                for(int j=0;j<4;j++)Fill(26+j*92,119,87,6,j<s.Heat?Danger:Rim);
-                if(s.Caught>0){
-                    Fill(middle-142,163,284,48,Navy,.9f);
-                    Center(middle-142,163,284,43,"YAKALANIYORSUN",17,Danger);
-                    Bar(middle-142,204,284,7,s.Caught/3.5f,Danger);
-                }
-            }
-            if(banner!=""){
-                Fill(26,134,363,44,Navy,.889f);Label(43,134,247,44,banner,16,White,true);
-                Right(268,134,102,44,eta,16,Amber);
-            }
-            if(s.Ride==s.Ship)Bar(26,109,363,5,s.Passage);
+            MissionPanel();
             Fill(W-274,24,248,126,Navy,.90f);
             Label(W-256,32,219,26,level,15,Sub,true);
             Bar(W-255,60,211,4,save.Level>=5?1:(save.xp%200)/200f);

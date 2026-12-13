@@ -38,7 +38,7 @@ namespace Kiyi
                 "Torpidoda eski bir kaset var. Çocukken motor sesi çıkardığınız o günün kaydı. Bu kez sahile beraber çıkıyorsunuz. Kuzgun artık garajında.")
         };
         public Chapter Current=>Save.chapter<Story.Length?Story[Save.chapter]:null;
-        public string Objective=>Current==null?"Serbest sürüş":Current.Car>=0?Spec.All[Current.Car].Name+" bul":Sites[Current.Shop].Name+" soygunu";
+        public string Objective=>Pending!=null?Pending.Action:Current==null?"Serbest sürüş":Current.Car>=0?Spec.All[Current.Car].Name+" bul":Sites[Current.Shop].Name+" soygunu";
         public Point Pickup,Drop;
         public string DropName="",PickupName="";
         public int Fare,Limit,GateIndex;
@@ -147,6 +147,7 @@ namespace Kiyi
             return v.Info.Tier>=3?1:v.Info.Tier>=2?6:0;
         }
         public void BeginPuzzle(int i){
+            if(Pending!=null&&Current.Shop==i){Notify("Önce ipucuna git   /   "+Pending.Title);return;}
             if(Bag>=0||Buyer>=0){Notify("Önce teslimatı bitir");return;}
             if(Cooldown[i]>Time){Notify("Kapalı   •   "+(int)(Cooldown[i]-Time)+" sn");return;}
             if(Save.Level<Sites[i].Tier){Notify("Seviye "+Sites[i].Tier+" gerekli");return;}
@@ -166,19 +167,23 @@ namespace Kiyi
         public void EndPuzzle(bool success){
             if(success){
                 Bag=PuzzleShop;
-                Buyer=Current!=null&&Current.Shop==Bag?Current.Destination:Bag==4?1:0;
+                Buyer=Current!=null&&Current.Shop==Bag?Destination:Bag==4?1:0;
                 Notify("Çanta sende. Aracına dön.");
             }else Notify("Çanta içeride kaldı");
             Pursuit(PuzzleShop-1);Resume();
         }
         void CompleteSale(){
             if(Heat>0||Buyer<0)return;
+            if(NeedPassenger){Notify("Önce Ortaköy’de Efe’yi al");return;}
             bool theft=Bag<0;
             if(theft&&(Ride==null||Ride!=Stash)){Notify("Teslim edilecek araca bin");return;}
             var ch=Current;
-            bool success=ch!=null&&ch.Destination==Buyer&&(theft?ch.Car==(int)Ride.Model:ch.Shop==Bag);
+            bool success=StorySale;
+            bool bonus=Rush&&Time<=UrgentEnd;
             int pay=theft?(int)(Ride.Info.Tier*9000*(.52f+.0048f*Ride.Health)):11000*Sites[Bag].Tier;
             if(success)pay+=7500;
+            if(bonus)pay+=5000;
+            Passenger=false;UrgentEnd=0;
             int xp=success?(Save.chapter==6?200:100):60;
             var pos=Sites[Buyer].P-new Point(0,13);
             if(theft){
@@ -198,7 +203,10 @@ namespace Kiyi
             int old=Save.Level;
             Pay(pay,xp,"Teslim edildi");
             Headline=success?(Save.chapter==7?"Eve dönüş":ch.Title):"Teslimat tamamlandı";
-            Report=(success?ch.End:"Ödeme hesabında. Sıradaki işi telefondan seç.")+
+            string result=success&&Save.chapter==7?FinalLine:success&&Save.chapter==6&&Save.trustMaster?
+                "Usta kâğıtları karşılaştırdı. İmza sahte. Efe, Kuzgun’u sakladıkları yeri öğrendi. Ortaköy’de seni bekliyor.":ch?.End;
+            if(bonus)result+="   Süre primi dahil (+₺5.000).";
+            Report=(success?result:"Ödeme hesabında. Sıradaki işi telefondan seç.")+
                 "\n\n+₺"+pay.ToString("N0")+"    /    +"+xp+" XP"+
                 (old<Save.Level?"\nSeviye "+Save.Level+" açıldı. "+Unlocks(Save.Level):"");
             Show(Panel.Report);RefreshTarget();
@@ -215,6 +223,7 @@ namespace Kiyi
         public void RefreshTarget(){
             NextRoute=Time+.28f;Target=null;TargetName="";
             if(Race){Target=Gate;TargetName="Kapı "+(GateIndex+1)+" / "+Races[RaceId].Length;}
+            else if(Ride==Ship){Target=Sites[9+FerryEnd].P;TargetName=Sites[9+FerryEnd].Name;}
             else if(Marker.HasValue){Target=Marker;TargetName=MarkerName;if((Pos-Marker.Value).Sq<25)Marker=null;}
             else if(Heat==0){
                 if(Service){
@@ -223,8 +232,10 @@ namespace Kiyi
                 }else if(Task==Job.Depot){Target=Sites[14].P;TargetName="Yenikapı  /  "+CrewLeft+" kişi";}
                 else if(Buyer>=0){
                     bool need=Bag<0&&Ride!=Stash;
-                    Target=need?Stash.Pos:Sites[Buyer].P;
-                    TargetName=need?"Teslim edilecek araç":Sites[Buyer].Name;
+                    Target=need?Stash.Pos:NeedPassenger?Leads[6].P:Sites[Buyer].P;
+                    TargetName=need?Stash.Info.Name:NeedPassenger?Leads[6].Title:Sites[Buyer].Name;
+                }else if(Pending!=null){
+                    Target=Pending.P;TargetName=Pending.Title;
                 }else if(Current!=null){
                     if(Current.Shop>=0){Target=Sites[Current.Shop].P;TargetName=Sites[Current.Shop].Name;}
                     else{
