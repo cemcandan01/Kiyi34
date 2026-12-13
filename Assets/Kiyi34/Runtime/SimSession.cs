@@ -29,7 +29,7 @@ namespace Kiyi
         public float Speed=>Ride==null?0:Ride.Velocity.Length;
         public int Heat,MoneyDelta,SoundId,SoundVersion,Revision;
         public bool Dirty,Armed;
-        public string Message="",Call="",Headline="",Report="",TargetName="";
+        public string Message="",Call="",Headline="",TargetName="";
         public float MessageEnd,CallEnd;
         public Point? Marker,Target;
         public string MarkerName;
@@ -277,6 +277,7 @@ namespace Kiyi
             Combat(input,dt);if(Page!=Panel.Playing)return;
             Hunt(dt);if(Page!=Panel.Playing)return;
             DriveJobs(dt);if(Page!=Panel.Playing)return;
+            if(Passenger)FamilyDialogue(dt);
             if(Buyer>=0&&!NeedPassenger&&Heat==0&&!AtSea&&Speed<2.4f&&(Bag>=0||Ride==Stash)&&(Pos-Sites[Buyer].P).Sq<20)CompleteSale();
             if(Time>=NextRoute)RefreshTarget();
         }

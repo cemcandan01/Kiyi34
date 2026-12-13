@@ -68,8 +68,18 @@ namespace Kiyi
             else {State.Resume();State.Notify(Store.Recovered?"Yedek kayıt geri yüklendi":"Sahile döndün");}
             State.Checkpoint();
         }
+        Session replay;
+        public void ReplayIntro(){
+            replay=new Session();
+            replay.Show(Panel.Intro);
+            IntroSeconds=0;
+            PanelTo(Panel.Intro);
+        }
         public void FinishIntro(){
             if(State.Page!=Panel.Intro)return;
+            if(replay!=null){
+                replay=null;State.Show(Panel.Journal);Orbit.Reset(State);return;
+            }
             State.Resume();Orbit.Reset(State);
             State.Notify("WASD   Yürü      F   Bin      J   İşler      H   Kontroller",7);
         }
@@ -121,7 +131,10 @@ namespace Kiyi
                     if(Down(KeyCode.Space))s.Beat();
                 }
                 if(s.Page==Panel.Title&&Down(KeyCode.Return))Begin(false);
-                else if((s.Page==Panel.Report||s.Page==Panel.Intro||s.Page==Panel.Story)&&Down(KeyCode.Return))s.Resume();
+                else if((s.Page==Panel.Report||s.Page==Panel.Story)&&Down(KeyCode.Return))s.Resume();
+                else if((s.Page==Panel.Report||s.Page==Panel.Story)&&(Down(KeyCode.Tab)||Down(KeyCode.L)))
+                    PanelTo(Down(KeyCode.L)?Panel.Journal:Panel.Map);
+                else if(s.Page==Panel.Journal&&Down(KeyCode.L))Return();
                 else if((s.Page==Panel.Map&&(Down(KeyCode.Tab)||Down(KeyCode.M)))||
                         (s.Page==Panel.Phone&&Down(KeyCode.J))||
                         (s.Page!=Panel.Title&&Down(KeyCode.Escape)))Return();
@@ -184,8 +197,9 @@ namespace Kiyi
             float extra=State.Page==Panel.Playing?accumulator:0;
             if(ui.Gallery){ui.Showcase();return;}
             if(State.Page==Panel.Intro||State.Page==Panel.Lead){
-                Orbit.Sequence(State,IntroSeconds);
-                Harbour.Render(State,0,State.Page==Panel.Intro?IntroSeconds:State.Time,true);return;
+                var cut=replay??State;
+                Orbit.Sequence(cut,IntroSeconds);
+                Harbour.Render(cut,0,cut.Page==Panel.Intro?IntroSeconds:cut.Time,true);return;
             }
             if(Front)Orbit.Title(Time.unscaledTime);
             else Orbit.Drive(State,Mathf.Min(.1f,Time.unscaledDeltaTime),extra);

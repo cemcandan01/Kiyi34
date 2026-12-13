@@ -24,6 +24,7 @@ class Run
     static void Graph(){
         var s=Start();var points=new List<Point>(Stops);
         foreach(var site in Sites)points.Add(site.P);
+        foreach(var lead in Session.Leads)if(lead!=null)points.Add(lead.P);
         var route=new List<Point>();var bad=0;
         foreach(var a in points)foreach(var b in points){
             if((a-b).Sq<1)continue;
@@ -96,6 +97,8 @@ class Run
             s.Unmark();s.Enter(null);s.RefreshTarget();
             if(s.Pending!=null){
                 At(s,s.Pending.P);s.Use();Check(s.Page==Panel.Lead,"Lead "+i);
+                var spot=s.InteractionSpot(s.Pending);
+                Check((spot-s.Pos).Sq>1.9f&&Clear(s.Pos,spot,.41f),"Conversation spacing "+i);
                 if(i==3)Check(!s.ResolveLead(true)&&s.Pending!=null,"Wrong locker");
                 Check(s.ResolveLead()&&s.Pending==null,"Unlock "+i);
             }
@@ -116,6 +119,10 @@ class Run
             if(i==6){
                 At(s,Sites[0].P);Sim(s,.05f);Check(s.Save.chapter==6&&s.NeedPassenger,"Wait for brother");
                 At(s,Session.Leads[6].P);s.Use();Check(s.Passenger,"Brother joined");
+                Sim(s,6);Check(s.CallEnd<s.Time,"Conversation waits until moving");
+                At(s,new Point(0,630));s.Ride.Angle=(float)PI;
+                Sim(s,4.6f,new Controls{Gas=1});
+                Check(s.Call.Contains("torpido")&&s.CallEnd>s.Time,"In-car dialogue");
             }
             At(s,Sites[s.Buyer].P);Sim(s,.05f);
             Check(s.Page==Panel.Report&&s.Save.chapter==i+1,"Chapter "+i);
@@ -227,6 +234,36 @@ class Run
         At(b,b.Drop);b.Use();Check(b.Save.errands==1,"Favor paid");
         Check(!b.Accept(Job.Favor),"No repeat reward");
     }
+    static void StoryBranches(){
+        var s=new Session(new Profile{chapter=5,xp=500});s.Resume();
+        At(s,Sites[5].P);s.Use();
+        Check(s.Page==Panel.Playing&&s.Pending!=null,"Meet Efe before the auction");
+        s.Mark(Sites[7].P,"Custom");s.Unmark();
+        Check(s.Target.HasValue&&(s.Target.Value-Session.Leads[5].P).Sq<.01f,"Restore meeting route");
+        At(s,Session.Leads[5].P);s.Use();
+        Check(s.ResolveLead(true)&&s.Destination==6,"Master route");
+        s=new Session(s.Save);s.Resume();
+        Check(s.Pending==null&&s.Destination==6&&s.Save.trustMaster,"Reload choice");
+        At(s,Sites[5].P);s.Use();Check(s.Page==Panel.Heist,"Auction");
+        s.EndPuzzle(true);
+        Check(s.Buyer==6&&s.StorySale,"Chosen buyer");
+        s.Heat=0;At(s,Sites[0].P);s.Use();Check(s.Save.chapter==5,"Reject wrong garage");
+        At(s,Sites[6].P);s.Use();
+        Check(s.LastOutcome==Session.Outcome.Chapter&&s.Save.chapter==6&&s.OutcomeXp==100,"Master delivery");
+        var latePay=0;
+        for(int i=0;i<2;i++){
+            s=new Session(new Profile{chapter=4,xp=410});s.Resume();
+            At(s,s.Target.Value);s.ToggleRide();
+            Check(s.Rush&&s.UrgentEnd-s.Time==145,"Bonus window");
+            s.Heat=0;s.Time=s.UrgentEnd+(i==0?1:0);
+            At(s,Sites[6].P);s.Use();
+            Check(s.Save.chapter==5&&s.LastOutcome==Session.Outcome.Chapter,"Time optional");
+            if(i==0)latePay=s.OutcomeMoney;
+            else Check(s.OutcomeMoney==latePay+5000,"Deadline included");
+        }
+        var cash=s.Save.money;s.Respawn(true);
+        Check(s.LastOutcome==Session.Outcome.Failure&&s.OutcomeMoney==s.Save.money-cash&&s.OutcomeXp==0,"Medical bill");
+    }
     static void Performance(){
         var frames=new FrameSample();frames.Start();frames.Add(float.NaN);frames.Add(0);
         for(int i=0;i<2400;i++)frames.Add(i%50==0?.04f:.01f);
@@ -236,7 +273,7 @@ class Run
         frames.Clear();Check(!frames.Running&&!frames.Complete,"Reset sample");
     }
     public static void Main(){
-        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();RacesAndSaves();Performance();Pilot.Replay();
+        Graph();Drive();Jobs();Story();Flight();Boat();Street();Collection();RacesAndSaves();StoryBranches();Performance();Pilot.Replay();
         Console.WriteLine("PASS "+checks+" checks");
     }
 }

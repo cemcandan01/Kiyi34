@@ -82,7 +82,7 @@ namespace Kiyi
             var v=s.Ride;
             if(v!=null){
                 speedName=v.Info.Name;
-                speedUnit=v==s.Aircraft?Mathf.RoundToInt(v.Altitude)+" m":v.Special?"km/sa":v.Speed<-.48f?"R    km/sa":s.Speed<.4f?"N    km/sa":(1+Mathf.Min(5,(int)(s.Speed/10)))+"    km/sa";
+                speedUnit=v.Special?"km/sa":v.Speed<-.48f?"R    km/sa":s.Speed<.4f?"N    km/sa":(1+Mathf.Min(5,(int)(s.Speed/10)))+"    km/sa";
             }
         }
         void Hud(){
@@ -106,19 +106,7 @@ namespace Kiyi
             Fill(W-174,156,148,31,Navy,.76f);
             Center(W-174,156,148,31,clock,14,White);
             MiniMap();
-            if(s.Ride!=null){
-                float x=W-277;
-                Fill(x,612,251,170,Navy,.921f);
-                Label(x+17,621,218,27,speedName,16,Sub,true);
-                Label(x+13,647,142,77,Num(Mathf.RoundToInt(s.Speed*3.6f)),62,White,true);
-                Right(x+131,674,103,39,speedUnit,17,Aqua,true);
-                if(!s.AtSea){
-                    Label(x+16,721,74,23,"GÖVDE",12,Sub,true);
-                    Bar(x+94,729,137,6,s.Ride.Health/100,s.Ride.Health<33?Danger:Amber);
-                    Label(x+16,746,74,23,"TAKVİYE",12,Sub,true);
-                    Bar(x+94,754,137,6,s.Ride.Boost);
-                }else Label(x+16,721,219,44,s.Ride==s.Aircraft?"HAVA    /    km/sa":"DENİZ    /    km/sa",14,Sub,true);
-            }
+            if(s.Ride!=null)Instruments();
             if(s.Armed){
                 float x=middle,y=H*.5f;
                 var aim=s.Aim(game.Orbit.Heading);

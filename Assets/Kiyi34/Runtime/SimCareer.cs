@@ -22,7 +22,7 @@ namespace Kiyi
                 "Karaca’daki çantayı almamız gerek. Dükkâna yaya gel. Çantayı alınca sahile dön, kepengi sana açarım.",
                 "Çantadan mor bir otomobil fotoğrafı çıktı. Arkasında tek bir kelime var. Kuzgun."),
             new Chapter("Karşı kıyı",4,-1,1,
-                "Aslı o otomobili tanıyor. Koleksiyonu için bir Lale RS istiyor. Karşı kıyıya geçip aracını teslim edersen sana anlatacak.",
+                "Aslı, Efe’yi kimin götürdüğünü biliyor. Lale RS’i bul ve Kuzgun Motors’a teslim et.",
                 "O Kuzgun’u baban toplamıştı. Efe aracı müzayededen önce kurtarmak için borçlanmış."),
             new Chapter("Kayıp anahtar",-1,4,1,
                 "Babanın emanet kutusu Körfez Antika’da. Efe onu açamadan çıkmak zorunda kaldı. Kutuyu Aslı’ya getir.",
@@ -34,7 +34,7 @@ namespace Kiyi
                 "Bu akşam Liman Müzayede’de son teklif alınacak. Belgeler kasada. Dosyayı Derya’ya ulaştır.",
                 "Evraklar doğru. Kuzgun hâlâ sizin. Efe, babanın arabasını sakladıkları yeri gönderdi."),
             new Chapter("Eve dönüş",7,-1,0,
-                "Abi, babam o arabada ikimize de koltuk ayırmış. Son bir kez direksiyona geç. Derya’nın orada bekliyorum.",
+                "Abi, babam o arabada ikimize de koltuk ayırmış. Son bir kez direksiyona geç. Ortaköy’de bekliyorum. Birlikte Derya’ya gidelim.",
                 "Torpidoda eski bir kaset var. Çocukken motor sesi çıkardığınız o günün kaydı. Bu kez sahile beraber çıkıyorsunuz. Kuzgun artık garajında.")
         };
         public Chapter Current=>Save.chapter<Story.Length?Story[Save.chapter]:null;
@@ -206,9 +206,11 @@ namespace Kiyi
             string result=success&&Save.chapter==7?FinalLine:success&&Save.chapter==6&&Save.trustMaster?
                 "Usta kâğıtları karşılaştırdı. İmza sahte. Efe, Kuzgun’u sakladıkları yeri öğrendi. Ortaköy’de seni bekliyor.":ch?.End;
             if(bonus)result+="   Süre primi dahil (+₺5.000).";
-            Report=(success?result:"Ödeme hesabında. Sıradaki işi telefondan seç.")+
-                "\n\n+₺"+pay.ToString("N0")+"    /    +"+xp+" XP"+
-                (old<Save.Level?"\nSeviye "+Save.Level+" açıldı. "+Unlocks(Save.Level):"");
+            LastOutcome=success?Outcome.Chapter:Outcome.Delivery;
+            OutcomeMoney=pay;OutcomeXp=xp;
+            OutcomeLine=success?result:"Ödeme hesabında. Sıradaki işi telefondan seç.";
+            OutcomeExtra=old<Save.Level?"Seviye "+Save.Level+" açıldı. "+Unlocks(Save.Level):
+                success&&Save.chapter==7?"Kuzgun X artık garajında.":"Kazancın hesabına geçti.";
             Show(Panel.Report);RefreshTarget();
         }
         Point Vacancy(){

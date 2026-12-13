@@ -4,6 +4,10 @@ namespace Kiyi
 {
     public sealed partial class Session
     {
+        public enum Outcome {Delivery,Chapter,Failure}
+        public Outcome LastOutcome;
+        public string OutcomeLine="",OutcomeExtra="";
+        public int OutcomeMoney,OutcomeXp;
         // A lead is persisted when the player resolves it, not when the conversation opens.
         public sealed class Lead
         {
@@ -39,6 +43,30 @@ namespace Kiyi
         public bool LeadReady=>Pending!=null&&Free&&Ride==null&&(Pos-Pending.P).Sq<16;
         public float UrgentEnd;
         public bool Passenger;
+        float together;
+        int lineIndex;
+        void FamilyDialogue(float dt){
+            if(!Passenger||!FamilyCar||Ride!=Stash||Heat>0||Speed<2||CallEnd>Time||lineIndex>=3)return;
+            together+=dt;
+            if(together<3.5f)return;
+            together=0;
+            string line=lineIndex==0?"Efe   /   Şu torpido hâlâ takılıyor. Açmak için sol köşesine bastırırdın, hatırlıyor musun?":
+                lineIndex==1?"Sen   /   İçinde hep aynı kaset. Babam şarkıyı sararken biz motor sesi çıkarırdık.":
+                Save.trustMaster?"Efe   /   Usta aradı. Tabelayı sipariş etmiş. Bu kez ikimizin de adı var.":
+                "Efe   /   Derya aradı. Kasetin sonunu dinleyin, dedi. Beraber dinleyelim mi?";
+            Speak(line,5.5f);lineIndex++;
+        }
+        // The actor stays near the landmark, even if the player stands right on its centre.
+        public Point InteractionSpot(Lead lead){
+            var offset=lead.P-Pos;
+            if(Ride!=null||offset.Sq>=1.45f*1.45f)return lead.P;
+            float heading=offset.Sq<.01f?Player.Angle:offset.Heading;
+            for(int j=0;j<8;j++){
+                var p=Pos+Point.Forward(heading+((j+1)/2)*(j%2==0?-1:1)*Pi*.25f)*1.45f;
+                if(Clear(Pos,p,.41f))return p;
+            }
+            return lead.P;
+        }
         public bool FamilyCar=>Save.chapter==6&&Stash!=null&&Stash.Model==Model.Kuzgun&&Buyer==0&&Bag<0&&Pending==null;
         public bool NeedPassenger=>FamilyCar&&!Passenger;
         public bool PickUpBrother=>NeedPassenger&&Ride==Stash&&Heat==0&&(Pos-Leads[6].P).Sq<64;
@@ -77,12 +105,13 @@ namespace Kiyi
         }
         bool InteractStory(){
             if(PickUpBrother){
-                Passenger=true;Sfx(1);Marker=null;Speak("Efe   /   Ön koltuk boş mu? Hadi, eve dönelim.",5);
+                Passenger=true;together=0;lineIndex=0;Sfx(1);Marker=null;Speak("Efe   /   Ön koltuk boş mu? Hadi, eve dönelim.",5);
                 RefreshTarget();return true;
             }
             if(Pending==null||!Free||(Pos-Pending.P).Sq>=16)return false;
             if(Ride!=null){Notify("İn ve işarete yürü.");return true;}
-            Player.Angle=(Pending.P-Pos).Heading;
+            Player.Angle=(InteractionSpot(Pending)-Pos).Heading;
+            Player.Motion=Player.Dash=0;Armed=false;
             Show(Panel.Lead);Sfx(2);return true;
         }
         public string NextInstruction {

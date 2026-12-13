@@ -34,7 +34,7 @@ namespace Kiyi
                 previousRide=ride;
             }
             if(ride==null){
-                s.Player.Hostile=s.Armed;Human(s.Player,true,s.Time);
+                s.Player.Hostile=s.Armed;Human(s.Player,true,s.Page==Panel.Lead?Time.unscaledTime:s.Time);
             }else if(s.Time<entryEnd&&s.Speed<3.5f){
                 float t=SmoothStep(0,1,1-(entryEnd-s.Time)/.36f);
                 int side=Point.Dot(entryFrom-ride.Pos,ride.Forward.Right)<0?-1:1;
@@ -48,13 +48,14 @@ namespace Kiyi
             var lead=s.NeedPassenger?Session.Leads[6]:s.Pending;
             if(lead==null||(lead.P-s.Pos).Sq>94*94)return;
             float time=s.Page==Panel.Lead?Time.unscaledTime:s.Time;
+            var spot=s.InteractionSpot(lead);
             if(lead.Skin<0){
                 if(tape==null)tape=kit.Cache("Kaset",Cassette);
-                var rot=Quaternion.Euler(0,(s.Pos-lead.P).Heading*Rad+180,0);
-                Draw(tape,Matrix4x4.TRS(World(lead.P,Height(lead.P)+1.06f+Sin(time*2)*.063f),rot,Vector3.one*.55f));
+                var rot=Quaternion.Euler(0,(s.Pos-spot).Heading*Rad+180,0);
+                Draw(tape,Matrix4x4.TRS(World(spot,Height(spot)+1.06f+Sin(time*2)*.063f),rot,Vector3.one*.55f));
                 return;
             }
-            guest.Pos=lead.P;guest.Skin=lead.Skin;
+            guest.Pos=spot;guest.Skin=lead.Skin;
             guest.Angle=(s.Pos-guest.Pos).Heading;
             Human(guest,false,time,s.Page==Panel.Lead);
         }

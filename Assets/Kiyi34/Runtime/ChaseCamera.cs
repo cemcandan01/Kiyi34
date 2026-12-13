@@ -68,20 +68,44 @@ namespace Kiyi
             cam.transform.SetPositionAndRotation(p,Quaternion.Euler(4.58f,15.47f+Mathf.Sin(t*.113f)*1.14f,0));
             cam.fieldOfView=55.44f;snap=true;
         }
+        int sequenceId=-1;
+        Session inShot;
+        Point shot;
+        float cutAt;
+        static bool ClearShot(Session s,Point centre,Point eye){
+            if(!Clear(centre,eye,.48f))return false;
+            var d=eye-centre;
+            foreach(var vehicle in s.Vehicles){
+                var v=vehicle.Pos-centre;
+                if(v.Sq>56||vehicle.Special||vehicle.Bike)continue;
+                var offset=v-d*Mathf.Clamp01(Point.Dot(v,d)/d.Sq);
+                if(Mathf.Abs(Point.Dot(offset,vehicle.Forward))<vehicle.Info.Length*.52f&&
+                   Mathf.Abs(Point.Dot(offset,vehicle.Forward.Right))<vehicle.Info.Width*.57f)return false;
+            }
+            return true;
+        }
         public void Sequence(Session s,float seconds){
             snap=true;
             Vector3 eye,look;float fov=48;
             if(s.Page==Panel.Lead&&s.Pending!=null){
-                var pos=s.Pending.P;
+                var pos=s.InteractionSpot(s.Pending);
                 var pair=pos-s.Pos;var centre=s.Pos+pair*.5f;
                 var side=pair.Sq<.2f?new Point(0,1):pair.Unit.Right;
-                var candidate=centre+side*4.2f;
-                if(!Clear(centre,candidate,.48f))candidate=centre-side*4.2f;
-                if(!Clear(centre,candidate,.48f))candidate=centre-pair.Unit*2.7f;
-                if(!Clear(centre,candidate,.48f))candidate=centre+new Point(0,-1);
-                eye=World(candidate,Height(centre)+1.87f);
+                if(inShot!=s||sequenceId!=s.Revision){
+                    inShot=s;sequenceId=s.Revision;cutAt=Time.unscaledTime;
+                    shot=centre+side*4.2f;
+                    for(int j=0;j<6;j++){
+                        var test=centre+side*(j%2==0?4.2f:-4.2f)+pair.Unit*(j<2?0:j<4?-1.65f:1.65f);
+                        if(ClearShot(s,centre,test)){shot=test;break;}
+                        if(Clear(centre,test,.48f))shot=test;
+                    }
+                    if(!Clear(centre,shot,.48f))shot=centre+side*1.1f;
+                }
+                float dolly=1-Mathf.Exp(-(Time.unscaledTime-cutAt)*.51f);
+                var candidate=centre+(shot-centre)*(1-.085f*dolly);
+                eye=World(candidate,Height(centre)+1.87f-.13f*dolly);
                 look=World(centre,Height(centre)+.786f);
-                fov=56;
+                fov=Mathf.Lerp(49,56,Mathf.Clamp01((pair.Length-1.4f)*.4f));
             }else if(seconds<5){
                 eye=V(18+seconds*.87f,10.7f-seconds*.77f,-98+seconds*1.79f);
                 look=V(48,5,12);

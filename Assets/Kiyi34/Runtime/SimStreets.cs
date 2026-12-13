@@ -105,7 +105,9 @@ namespace Kiyi
             if(Own!=null){Own.Pos=new Point(4,60);Own.Angle=0;Own.Stop();}
             Checkpoint();RefreshTarget();
             Headline=hospital?"Sahilde uyandın":"Yakalandın";
-            Report=(hospital?"Tedavi":"Çekici ve ceza")+" için ₺"+penalty+" ödedin. Garajın ve bitirdiğin bölümler duruyor.";
+            LastOutcome=Outcome.Failure;OutcomeMoney=-penalty;OutcomeXp=0;
+            OutcomeLine=hospital?"Tedavin tamamlandı. Sahilde tekrar yola çıkabilirsin.":"Çekici ve ceza ücretleri hesabından düşüldü.";
+            OutcomeExtra="Garajın ve bitirdiğin bölümler korundu.";
             Show(Panel.Report);
         }
         public void Impact(float force){

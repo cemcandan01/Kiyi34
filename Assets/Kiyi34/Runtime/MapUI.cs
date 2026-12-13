@@ -95,7 +95,17 @@ namespace Kiyi
                     float k=Mathf.Max(Mathf.Abs(d.x)/(r.width*.5f-9),Mathf.Abs(d.y)/(r.height*.5f-9));
                     if(k>1)p=origin+d/k;
                 }
-                Fill(p.x-6,p.y-6,12,12,Navy);Fill(p.x-4,p.y-4,8,8,Amber);
+                int accent=s.Marker.HasValue?Coral:Amber;
+                if(large){
+                    float radius=13+Mathf.Sin(Time.unscaledTime*3)*1.6f;
+                    for(int j=0;j<4;j++){
+                        var a=new Vector2(j==0?1:j==2?-1:0,j==1?1:j==3?-1:0);
+                        var b=new Vector2(-a.y,a.x);
+                        Stroke(p+a*radius,p+b*radius,5,Navy);
+                        Stroke(p+a*radius,p+b*radius,2.5f,accent);
+                    }
+                }
+                Fill(p.x-6,p.y-6,12,12,Navy);Fill(p.x-4,p.y-4,8,8,accent);
             }
             float heading=s.Ride?.Angle??game.Orbit.Heading;
             var f=new Vector2(Mathf.Sin(heading),-Mathf.Cos(heading));
@@ -119,15 +129,23 @@ namespace Kiyi
             const float ratio=ht/MH;
             var m=new MapFrame{rect=new Rect(x,y,MW*ratio,ht),x=MapL,z=MapB,k=ratio};
             Chart(m,true);
+            bool targetHover=s.Target.HasValue&&(m.Locate(s.Target.Value)-mouse).sqrMagnitude<170;
+            if(s.Target.HasValue){
+                Fill(x+386,top+27,585,61,Tile);
+                Fill(x+386,top+27,4,61,s.Marker.HasValue?Coral:Amber);
+                Label(x+406,top+30,548,25,s.NextInstruction,15,Sub,true);
+                Label(x+406,top+53,548,33,s.TargetName,19,White,true);
+            }
             if(click&&m.rect.Contains(mouse)){
                 click=false;ev.Use();
+                if(targetHover){s.Resume();return;}
                 if(hover>=0){s.Mark(Sites[hover].P,Sites[hover].Name);return;}
                 var p=m.Position(mouse);
                 if(Wall(p,.45f)&&!s.AtSea)p=s.Roads.Nearest(p);
                 s.Mark(p,District(p));return;
             }
             x+=524;
-            Label(x,y,472,26,hover>=0?Sites[hover].Name:"Bir yer seç veya haritaya tıkla",18,White,true);
+            Label(x,y,472,26,targetHover?"Hedefe devam et":hover>=0?Sites[hover].Name:"Bir yer seç veya haritaya tıkla",18,White,true);
             for(int i=0;i<Sites.Length;i++){
                 float bx=x+(i/9)*251,by=y+46+(i%9)*47;
                 if(Tap(bx,by,242,40,hints[i],mapTags[i],hover==i?SiteColor(i):0)){
@@ -135,8 +153,8 @@ namespace Kiyi
                 }
                 Fill(bx,by,4,40,SiteColor(i));
             }
-            if(Tap(x,y+490,493,52,"Özel işareti kaldır","",0,s.Marker.HasValue))s.Unmark();
-            Label(x,y+556,500,55,"Sarı işaret hedefi, turkuaz çizgi rotayı gösterir. Harita kuzeye sabitlenmiştir.",16,Sub,false,TextAnchor.MiddleLeft,true);
+            if(Tap(x,y+490,493,52,s.Marker.HasValue?"Özel işareti kaldır":"Rotaya devam et","",s.Marker.HasValue?Coral:Aqua,s.Marker.HasValue||s.Target.HasValue))s.Unmark();
+            Label(x,y+556,500,55,s.Marker.HasValue?"Turuncu işaret senin seçimin. Kaldırınca görev rotasına dönersin.":"Sarı işaret hedefi, turkuaz çizgi rotayı gösterir. Harita kuzeye sabitlenmiştir.",16,Sub,false,TextAnchor.MiddleLeft,true);
         }
     }
 }

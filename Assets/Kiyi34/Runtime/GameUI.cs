@@ -152,7 +152,7 @@ namespace Kiyi
                     case Panel.Talk:Conversation();break;
                     case Panel.Crossing:Port();break;
                     case Panel.Reset:ConfirmReset();break;
-                    default:Story();break;
+                    default:Dossier();break;
                 }
                 if(game.Stats)Stats();
                 if(feedbackEnd>Time.unscaledTime){
@@ -227,20 +227,10 @@ namespace Kiyi
             for(int i=0;i<20;i++)Badge(left+32+i/10*463,top+130+(i%10)*42,rows[i*2],rows[i*2+1],449);
             Label(left+33,top+572,909,57,"Hava turunda W ile pistte hızlan. Kalkış otomatik. Alçalıp pist üzerinde frenle. Oyunu duraklatmak için Esc, performans sayacı için F3.",17,Sub,false,TextAnchor.MiddleLeft,true);
         }
-        void Story(){
-            bool intro=s.Page==Panel.Intro,report=s.Page==Panel.Report;
-            var ch=s.Current;
-            string title=report?s.Headline:intro?"Bir ses kaydı":ch?.Title??"Eve döndün";
-            Box(report?"SONUÇ":intro?"ÇIRAĞAN     /     DERYA’DAN MESAJ":"HİKÂYE     /     "+Mathf.Min(7,save.chapter+1)+" / 7",title,762,487,false);
-            string body=report?s.Report:intro?"Efe dün gece dükkâna uğradı. Sabahtan beri ulaşamıyorum. Sarı taksi sahilde, motor da Paketçi’nin önünde. İster önce biraz çalışıp arabanı al, ister Efe’nin izini sür. Ben Derya Oto’dayım.":s.Briefing;
-            Label(left+30,top+126,700,173,body,21,White,false,TextAnchor.UpperLeft,true);
-            Label(left+30,top+288,700,62,intro?"WASD ile yürü. F ile motoru al, J ile iş seç. Tab haritayı açar.":s.Objective,18,Aqua,true,TextAnchor.MiddleLeft,true);
-            if(Tap(left+28,top+381,339,61,intro?"Sahile çık":"Devam et","ENTER",Coral)){s.Resume();if(intro)s.Speak("J  •  Kurye işi seç      /      Sarı işaret  •  Efe’nin taksisi",9);}
-            if(Tap(left+381,top+381,352,61,intro?"Kurye işlerine bak":"Haritayı aç",intro?"J":"TAB"))Open(intro?Panel.Phone:Panel.Map);
-        }
         void Journal(){
             Box("KIYI 34    /    KARİYER","Günlük",944,685);
             float x=left+29,y=top+127;
+            if(Tap(left+303,top+30,246,37,"Açılışı yeniden izle"))game.ReplayIntro();
             if(Tap(left+566,top+30,245,37,"1/64    Vitrin",s.CollectionSize+" / 8",Amber))Open(Panel.Shelf);
             Label(x,y,400,27,"SEVİYE  "+levels[save.Level]+"     /     "+save.xp+" XP",17,Aqua,true);
             Bar(x,y+38,397,6,save.Level==5?1:(save.xp%200)/200f);
