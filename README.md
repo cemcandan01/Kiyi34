@@ -17,6 +17,15 @@
 
 Editör kapalıysa [Oyna.cmd](Oyna.cmd) dosyasına çift tıklayabilirsin. İlk seferde Unity’yi çağırıp derler. Sonraki açılışlarda mevcut EXE’yi çalıştırır. Kod değiştiğinde yenilemek için `Oyna.cmd derle` kullan. Özel Unity kurulumunda `UNITY_EDITOR` değişkeni doğrudan `Unity.exe` yolunu alır. Derleme günlüğü `Builds/Unity.log` konumundadır.
 
+## Ufuk 0.5 · Efe’nin kaseti
+
+Yeni oyunda 15 saniyelik açılışı Enter, Boşluk veya Esc ile geçebilirsin. Mevcut kaydında **L → Açılışı yeniden izle** seçeneği seni sahne bitince günlüğe geri getirir. Bu gösterim için ayrı bir oyun oturumu kullanılır.
+
+- Sol üstte bölüm adımını ve rota uzunluğunu, küçük haritanın üstünde sıradaki dönüşü görürsün. **Tab** ile haritayı aç. Sarı işaret hedefi, turuncu işaret kendi seçtiğin konumu gösterir.
+- Hikâye duraklarına yaya yaklaş ve **E** ile konuş veya nesneyi incele. Seçeneklere tıklayabilir ya da **1** ve **2** ile yanıt verebilirsin. **L → Bölüm notu** son ipucunu ve amacını hatırlatır.
+- Şimşek R’yi 145 saniyede getirirsen 5.000 TL prim alırsın. Geç kalırsan teslimata devam edebilirsin.
+- **Son teklif** bölümündeki kararın teslimat adresini ve finali değiştirir. Son sürüşte Ortaköy’de yavaşla, **E** ile Efe’yi al ve birlikte garaja dön.
+
 ## İlk sürüş
 
 ![Çırağan’da başlangıç, kurye motoru ve taksi](Docs/Sahil.png)
@@ -58,7 +67,7 @@ Telefon ve harita serbest dolaşımda da kullanılabilir. Özel işaret standart
 
 ## Kayıt
 
-Windows’ta `%USERPROFILE%\AppData\LocalLow\Kiyi34\Kiyi34\ufuk-v1.json` kullanılır. Bir önceki kayıt aynı klasörde `.bak` uzantısıyla kalır. Para, XP, bitmiş bölümler, araçlar, modifikasyonlar, rekorlar ve vitrin saklanır. Tekrar girişte sahilde başlarsın. Yarım kalan görev, takip, geçici araç ve konum saklanmaz. Eski tarayıcı kaydı içe aktarılmaz.
+Windows’ta `%USERPROFILE%\AppData\LocalLow\Kiyi34\Kiyi34\ufuk-v1.json` kullanılır. Bir önceki kayıt aynı klasörde `.bak` uzantısıyla kalır. Para, XP, bitmiş bölümler, çözülen ipuçları, hikâye kararı, araçlar, modifikasyonlar, rekorlar ve vitrin saklanır. Tekrar girişte sahilde başlarsın. Yarım kalan görev, takip, geçici araç ve konum saklanmaz. Eski tarayıcı kaydı içe aktarılmaz.
 
 ## Performans ve test
 
